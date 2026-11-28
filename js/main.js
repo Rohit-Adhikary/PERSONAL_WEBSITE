@@ -24,12 +24,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentTabId = 'tab-home';
 
+  function closeMobileMenu() {
+    if (navMenu && navMenu.classList.contains('open')) {
+      navMenu.classList.remove('open');
+      if (navToggle) {
+        navToggle.setAttribute('aria-expanded', 'false');
+        navToggle.innerHTML = '<i class="fa-solid fa-bars"></i>';
+      }
+    }
+  }
+
   /**
    * Switch to target tab with smooth directional slide animation (left or right)
    */
-  function switchToTab(targetTabId, updateHash = true) {
+  function switchToTab(targetTabId, updateHash = true, animate = true) {
     const targetPanel = document.getElementById(targetTabId) || document.getElementById('tab-home');
     if (!targetPanel) return;
+
+    const alreadyActive = targetPanel.id === currentTabId && targetPanel.classList.contains('active');
+    if (alreadyActive) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      closeMobileMenu();
+      return;
+    }
 
     const currentIndex = TAB_ORDER.indexOf(currentTabId);
     const targetIndex = TAB_ORDER.indexOf(targetPanel.id);
@@ -47,7 +64,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 2. Animate and activate target panel
     targetPanel.style.display = 'block';
-    targetPanel.classList.add(slideClass, 'active');
+    targetPanel.classList.add('active');
+    if (animate) {
+      targetPanel.classList.add(slideClass);
+    }
 
     currentTabId = targetPanel.id;
 
@@ -71,26 +91,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    // 4. Scroll page smoothly to top
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // 4. Scroll page smoothly to top (instant on initial non-animated load)
+    window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
 
-    // 5. Update browser URL hash without jump
+    // 5. Update browser URL hash without duplicate history entries
     if (updateHash) {
-      const cleanHash = targetPanel.id.replace('tab-', '');
-      if (history.pushState) {
-        history.pushState(null, null, '#' + cleanHash);
-      } else {
-        location.hash = '#' + cleanHash;
+      const cleanHash = '#' + targetPanel.id.replace('tab-', '');
+      if (window.location.hash !== cleanHash) {
+        if (history.pushState) {
+          history.pushState(null, null, cleanHash);
+        } else {
+          location.hash = cleanHash;
+        }
       }
     }
 
     // 6. Close mobile menu if open
-    if (navMenu && navMenu.classList.contains('open')) {
-      navMenu.classList.remove('open');
-      if (navToggle) {
-        navToggle.innerHTML = '<i class="fa-solid fa-bars"></i>';
-      }
-    }
+    closeMobileMenu();
   }
 
   // Click listeners for all tab triggers
@@ -105,24 +122,25 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Handle URL hash on initial load or browser navigation
-  function handleHash() {
+  function handleHash(animate = true) {
     const hash = window.location.hash.replace('#', '').trim().toLowerCase();
     if (hash) {
       if (hash === 'cp') {
-        switchToTab('tab-codeforces', false);
+        switchToTab('tab-codeforces', false, animate);
         return;
       }
       const targetId = 'tab-' + hash;
       if (document.getElementById(targetId)) {
-        switchToTab(targetId, false);
+        switchToTab(targetId, false, animate);
         return;
       }
     }
-    switchToTab('tab-home', false);
+    switchToTab('tab-home', false, animate);
   }
 
-  window.addEventListener('hashchange', handleHash);
-  handleHash();
+  window.addEventListener('hashchange', () => handleHash(true));
+  window.addEventListener('popstate', () => handleHash(true));
+  handleHash(false);
 
   /**
    * Preloaded exact submission activity dates for Rohit_Adhikari (241 active days)
@@ -155,8 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Compute date for this cell (going back from today)
         const daysAgo = (totalWeeks - 1 - w) * 7 + (6 - d);
-        const cellDate = new Date();
-        cellDate.setDate(today.getDate() - daysAgo);
+        const cellDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
 
         const y = cellDate.getFullYear();
         const m = String(cellDate.getMonth() + 1).padStart(2, '0');
@@ -202,58 +219,173 @@ document.addEventListener('DOMContentLoaded', () => {
   buildSubmissionHeatmap(CF_PRELOADED_DATES);
 
   /**
+   * Group Codeforces language strings into clean display buckets and render bar/list
+   */
+  function categorizeLanguage(lang) {
+    const normalized = String(lang || '').toLowerCase();
+    if (normalized.includes('c++') || normalized.includes('g++') || normalized.includes('clang++')) {
+      return { key: 'cpp', label: 'C++ (C++23 / C++20 / C++17)' };
+    }
+    if ((normalized.includes('gnu c') || normalized.startsWith('clang') || normalized === 'c') && !normalized.includes('c#')) {
+      return { key: 'c', label: 'GNU C11' };
+    }
+    if (normalized.includes('java') && !normalized.includes('javascript')) {
+      return { key: 'java', label: 'Java 21' };
+    }
+    if (normalized.includes('python') || normalized.includes('pypy')) {
+      return { key: 'python', label: 'PyPy 3 / Python' };
+    }
+    return { key: 'other', label: 'Other Languages' };
+  }
+
+  function renderCodeforcesLanguages(langMap, totalSubmissions) {
+    const barContainer = document.getElementById('cf-lang-bar-container');
+    const listContainer = document.getElementById('cf-lang-list');
+    if (!barContainer || !listContainer || totalSubmissions <= 0) return;
+
+    const grouped = {};
+    Object.entries(langMap).forEach(([rawLang, count]) => {
+      const cat = categorizeLanguage(rawLang);
+      if (!grouped[cat.key]) {
+        grouped[cat.key] = { key: cat.key, label: cat.label, count: 0 };
+      }
+      grouped[cat.key].count += count;
+    });
+
+    const entries = Object.values(grouped)
+      .filter(item => item.count > 0)
+      .sort((a, b) => b.count - a.count);
+
+    if (entries.length === 0) return;
+
+    barContainer.innerHTML = '';
+    listContainer.innerHTML = '';
+
+    entries.forEach(item => {
+      const pct = ((item.count / totalSubmissions) * 100).toFixed(1);
+      const summary = `${pct}% (${item.count} submission${item.count === 1 ? '' : 's'})`;
+
+      const barFill = document.createElement('div');
+      barFill.className = `lang-bar-fill ${item.key}`;
+      barFill.style.width = `${pct}%`;
+      barFill.title = `${item.label}: ${summary}`;
+      barContainer.appendChild(barFill);
+
+      const row = document.createElement('div');
+      row.className = 'lang-item';
+
+      const info = document.createElement('div');
+      info.className = 'lang-info';
+
+      const dot = document.createElement('span');
+      dot.className = `lang-dot ${item.key}`;
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = item.label;
+
+      info.appendChild(dot);
+      info.appendChild(nameEl);
+
+      const pctEl = document.createElement('span');
+      pctEl.className = 'lang-percent';
+      pctEl.textContent = summary;
+
+      row.appendChild(info);
+      row.appendChild(pctEl);
+      listContainer.appendChild(row);
+    });
+  }
+
+  function setStatusPill(pill, label) {
+    if (!pill) return;
+    pill.innerHTML = '';
+    const dot = document.createElement('span');
+    dot.className = 'pulse-dot';
+    pill.appendChild(dot);
+    pill.appendChild(document.createTextNode(` ${label}`));
+  }
+
+  /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
    */
   async function syncCodeforcesLive() {
     const handle = 'Rohit_Adhikari';
     const pill = document.getElementById('cf-api-pill');
+    let liveSynced = false;
 
     try {
-      // 1. Fetch User Info
-      const infoResp = await fetch(`https://codeforces.com/api/user.info?handles=${handle}`);
-      if (infoResp.ok) {
-        const infoData = await infoResp.json();
+      const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
+        fetch(`https://codeforces.com/api/user.info?handles=${handle}`),
+        fetch(`https://codeforces.com/api/user.rating?handle=${handle}`),
+        fetch(`https://codeforces.com/api/user.status?handle=${handle}`)
+      ]);
+
+      // 1. User Info
+      if (infoRes.status === 'fulfilled' && infoRes.value.ok) {
+        const infoData = await infoRes.value.json();
         if (infoData.status === 'OK' && infoData.result && infoData.result.length > 0) {
           const u = infoData.result[0];
+          liveSynced = true;
 
           // Avatar
           const avatarImg = document.getElementById('cf-avatar-img');
           if (avatarImg && u.avatar) {
-            avatarImg.src = u.avatar;
+            const fallback = avatarImg.nextElementSibling;
+            avatarImg.onload = () => {
+              avatarImg.style.display = 'block';
+              if (fallback) fallback.style.display = 'none';
+            };
+            avatarImg.src = u.avatar.startsWith('//') ? `https:${u.avatar}` : u.avatar;
           }
 
           // Rating
           const maxRatingEl = document.getElementById('cf-max-rating');
-          if (maxRatingEl && u.maxRating) maxRatingEl.textContent = u.maxRating;
+          if (maxRatingEl && u.maxRating !== undefined) maxRatingEl.textContent = u.maxRating;
 
           const currRatingEl = document.getElementById('cf-current-rating');
-          if (currRatingEl && u.rating) currRatingEl.textContent = u.rating;
+          if (currRatingEl && u.rating !== undefined) currRatingEl.textContent = u.rating;
 
           // Rank
           const rankTitleEl = document.getElementById('cf-rank-title');
           const rankBadgeEl = document.getElementById('cf-rank-badge');
           if (rankTitleEl && u.rank) {
-            const capitalizedRank = u.rank.charAt(0).toUpperCase() + u.rank.slice(1);
-            rankTitleEl.textContent = capitalizedRank;
+            const formattedRank = u.rank.replace(/\b\w/g, c => c.toUpperCase());
+            rankTitleEl.textContent = formattedRank;
             if (rankBadgeEl) {
-              rankBadgeEl.className = `cf-rank-badge rank-${u.rank.toLowerCase()}`;
+              rankBadgeEl.className = `cf-rank-badge rank-${u.rank.toLowerCase().replace(/\s+/g, '-')}`;
             }
           }
 
           // Org
           const orgEl = document.getElementById('cf-org-badge');
           if (orgEl && u.organization) {
-            orgEl.innerHTML = `<i class="fa-solid fa-building-columns"></i> ${u.organization} / GSTU`;
+            const orgText = u.organization.toUpperCase().includes('GSTU')
+              ? u.organization
+              : `${u.organization} / GSTU`;
+            orgEl.innerHTML = '<i class="fa-solid fa-building-columns"></i> ';
+            orgEl.appendChild(document.createTextNode(orgText));
           }
         }
       }
 
-      // 2. Fetch User Submissions (Status)
-      const statusResp = await fetch(`https://codeforces.com/api/user.status?handle=${handle}`);
-      if (statusResp.ok) {
-        const statusData = await statusResp.json();
+      // 2. User Rating History (Contests Participated)
+      if (ratingRes.status === 'fulfilled' && ratingRes.value.ok) {
+        const ratingData = await ratingRes.value.json();
+        if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
+          liveSynced = true;
+          const contestsEl = document.getElementById('cf-stat-contests');
+          if (contestsEl) {
+            contestsEl.textContent = ratingData.result.length;
+          }
+        }
+      }
+
+      // 3. User Submissions (Status)
+      if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
+        const statusData = await statusRes.value.json();
         if (statusData.status === 'OK' && statusData.result) {
+          liveSynced = true;
           const submissions = statusData.result;
           const liveDateMap = {};
           const solvedSet = new Set();
@@ -273,7 +405,10 @@ document.addEventListener('DOMContentLoaded', () => {
             langMap[lang] = (langMap[lang] || 0) + 1;
 
             if (sub.verdict === 'OK' && sub.problem) {
-              solvedSet.add(`${sub.problem.contestId}_${sub.problem.index}`);
+              const probKey = sub.problem.contestId
+                ? `${sub.problem.contestId}_${sub.problem.index}`
+                : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name}_${sub.problem.index}`;
+              solvedSet.add(probKey);
             }
           });
 
@@ -303,22 +438,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
           const footerDaysEl = document.getElementById('cf-footer-active-days');
           if (footerDaysEl) {
-            footerDaysEl.innerHTML = `Active on <strong>${activeDaysCount} days</strong> this year`;
+            footerDaysEl.innerHTML = `Active on <strong>${activeDaysCount} days</strong> overall`;
           }
 
-          // Re-render Heatmap with freshly fetched live dates
+          // Re-render Language Breakdown & Heatmap with freshly fetched live data
+          renderCodeforcesLanguages(langMap, submissions.length);
           buildSubmissionHeatmap(liveDateMap);
-
-          if (pill) {
-            pill.innerHTML = `<span class="pulse-dot"></span> Live API Connected`;
-          }
         }
       }
+
+      setStatusPill(pill, liveSynced ? 'Live API Connected' : 'Profile Connected');
     } catch (e) {
       console.log('CF live sync notice:', e);
-      if (pill) {
-        pill.innerHTML = `<span class="pulse-dot"></span> Profile Connected`;
-      }
+      setStatusPill(pill, 'Profile Connected');
     }
   }
 
@@ -332,56 +464,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const resp = await fetch(`https://leetcode-api-faisalshohag.vercel.app/${handle}`);
-      if (resp.ok) {
-        const data = await resp.json();
-
-        // Update total solved count
-        const totalSolvedEl = document.getElementById('lc-stat-total');
-        if (totalSolvedEl && data.totalSolved !== undefined) {
-          totalSolvedEl.textContent = data.totalSolved;
-        }
-
-        // Update easy solved
-        const easyEl = document.getElementById('lc-stat-easy');
-        if (easyEl && data.easySolved !== undefined) {
-          easyEl.textContent = `${data.easySolved} / ${data.totalEasy || 976}`;
-        }
-
-        // Update medium solved
-        const medEl = document.getElementById('lc-stat-medium');
-        if (medEl && data.mediumSolved !== undefined) {
-          medEl.textContent = `${data.mediumSolved} / ${data.totalMedium || 2148}`;
-        }
-
-        // Update hard solved
-        const hardEl = document.getElementById('lc-stat-hard');
-        if (hardEl && data.hardSolved !== undefined) {
-          hardEl.textContent = `${data.hardSolved} / ${data.totalHard || 991}`;
-        }
-
-        // Update progress bars
-        const easyBar = document.getElementById('lc-bar-easy');
-        if (easyBar && data.easySolved !== undefined) {
-          easyBar.style.width = Math.min(100, Math.max(10, data.easySolved * 15)) + '%';
-        }
-        const medBar = document.getElementById('lc-bar-medium');
-        if (medBar && data.mediumSolved !== undefined) {
-          medBar.style.width = Math.min(100, Math.max(0, data.mediumSolved * 10)) + '%';
-        }
-        const hardBar = document.getElementById('lc-bar-hard');
-        if (hardBar && data.hardSolved !== undefined) {
-          hardBar.style.width = Math.min(100, Math.max(10, data.hardSolved * 20)) + '%';
-        }
-
-        if (pill) {
-          pill.innerHTML = `<span class="pulse-dot"></span> Live API Connected`;
-        }
+      if (!resp.ok) {
+        setStatusPill(pill, 'Connected Profile');
+        return;
       }
+
+      const data = await resp.json();
+      if (!data || typeof data.totalSolved !== 'number') {
+        setStatusPill(pill, 'Connected Profile');
+        return;
+      }
+
+      // Update total solved count
+      const totalSolvedEl = document.getElementById('lc-stat-total');
+      if (totalSolvedEl) {
+        totalSolvedEl.textContent = data.totalSolved;
+      }
+
+      // Update easy solved
+      const easyEl = document.getElementById('lc-stat-easy');
+      if (easyEl && typeof data.easySolved === 'number') {
+        easyEl.textContent = `${data.easySolved} / ${data.totalEasy || 976}`;
+      }
+
+      // Update medium solved
+      const medEl = document.getElementById('lc-stat-medium');
+      if (medEl && typeof data.mediumSolved === 'number') {
+        medEl.textContent = `${data.mediumSolved} / ${data.totalMedium || 2148}`;
+      }
+
+      // Update hard solved
+      const hardEl = document.getElementById('lc-stat-hard');
+      if (hardEl && typeof data.hardSolved === 'number') {
+        hardEl.textContent = `${data.hardSolved} / ${data.totalHard || 991}`;
+      }
+
+      // Update progress bars (0% when count is 0)
+      const easyBar = document.getElementById('lc-bar-easy');
+      if (easyBar && typeof data.easySolved === 'number') {
+        easyBar.style.width = (data.easySolved > 0 ? Math.min(100, Math.max(10, data.easySolved * 15)) : 0) + '%';
+      }
+      const medBar = document.getElementById('lc-bar-medium');
+      if (medBar && typeof data.mediumSolved === 'number') {
+        medBar.style.width = (data.mediumSolved > 0 ? Math.min(100, Math.max(10, data.mediumSolved * 10)) : 0) + '%';
+      }
+      const hardBar = document.getElementById('lc-bar-hard');
+      if (hardBar && typeof data.hardSolved === 'number') {
+        hardBar.style.width = (data.hardSolved > 0 ? Math.min(100, Math.max(10, data.hardSolved * 20)) : 0) + '%';
+      }
+
+      setStatusPill(pill, 'Live API Connected');
     } catch (e) {
       console.log('LeetCode live sync notice:', e);
-      if (pill) {
-        pill.innerHTML = `<span class="pulse-dot"></span> Connected Profile`;
-      }
+      setStatusPill(pill, 'Connected Profile');
     }
   }
 
@@ -394,9 +529,24 @@ document.addEventListener('DOMContentLoaded', () => {
     navToggle.addEventListener('click', () => {
       navMenu.classList.toggle('open');
       const isOpen = navMenu.classList.contains('open');
+      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       navToggle.innerHTML = isOpen 
         ? '<i class="fa-solid fa-xmark"></i>' 
         : '<i class="fa-solid fa-bars"></i>';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMobileMenu();
+      }
+    });
+  }
+
+  // Footer "Back to top" button scrolls smoothly to top of current view
+  const backToTopBtn = document.getElementById('back-to-top');
+  if (backToTopBtn) {
+    backToTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
