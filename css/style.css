@@ -1958,7 +1958,7 @@ strong {
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1.5rem;
   margin-bottom: 2rem;
 }
@@ -1972,6 +1972,94 @@ strong {
   flex-direction: column;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
   transition: all var(--transition-fast);
+}
+
+.project-card.project-featured {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 22px rgba(2, 132, 199, 0.08);
+}
+
+.project-card.project-featured:hover {
+  border-color: #0284c7;
+}
+
+.project-links a.project-repo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  text-decoration: none;
+  transition: all var(--transition-fast);
+}
+
+.project-links a.project-repo-pill:hover {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.project-flow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.flow-step {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.flow-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.flow-icon.esp { background: #e0f2fe; color: #0284c7; }
+.flow-icon.web { background: #dcfce7; color: #15803d; }
+.flow-icon.tg  { background: #e0f2fe; color: #0369a1; }
+
+.flow-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.flow-text strong {
+  font-size: 0.75rem;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.flow-text span {
+  font-size: 0.68rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.flow-arrow {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  flex-shrink: 0;
 }
 
 .project-card:hover {
@@ -2439,5 +2527,11 @@ strong {
     padding: 0.8rem 1.15rem;
     font-size: 0.94rem;
     word-break: break-word;
+  }
+
+  .project-flow {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.5rem 0.65rem;
   }
 }
