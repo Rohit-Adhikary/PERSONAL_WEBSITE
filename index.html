@@ -32,8 +32,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Stylesheet (Cache Buster v18.0 - Added ESP32_SENSOR project card) -->
-  <link rel="stylesheet" href="css/style.css?v=18.0" />
+  <!-- Stylesheet (Cache Buster v19.0 - Refined ESP32_SENSOR card styling) -->
+  <link rel="stylesheet" href="css/style.css?v=19.0" />
 </head>
 <body>
 
@@ -806,12 +806,12 @@
           <div class="projects-grid">
             
             <!-- Project 1: ESP32 Cloud Sensor Logger & Telegram Bot -->
-            <article class="project-card project-featured">
+            <article class="project-card">
               <div class="project-top">
                 <span class="project-tag"><i class="fa-solid fa-satellite-dish"></i> Hardware &amp; Cloud IoT</span>
                 <div class="project-links">
                   <a href="https://github.com/Rohit-Adhikary/ESP32_SENSOR" target="_blank" rel="noopener noreferrer" class="project-repo-pill" title="View ESP32_SENSOR on GitHub">
-                    <i class="fa-brands fa-github"></i> ESP32_SENSOR
+                    <i class="fa-brands fa-github"></i> ESP32_SENSOR <i class="fa-solid fa-arrow-up-right-from-square"></i>
                   </a>
                 </div>
               </div>
@@ -824,15 +824,15 @@
                     <span>Multi-WiFi</span>
                   </div>
                 </div>
-                <i class="fa-solid fa-arrow-right flow-arrow" aria-hidden="true"></i>
+                <i class="fa-solid fa-chevron-right flow-arrow" aria-hidden="true"></i>
                 <div class="flow-step">
                   <span class="flow-icon web"><i class="fa-solid fa-globe"></i></span>
                   <div class="flow-text">
                     <strong>Website</strong>
-                    <span>Supabase REST</span>
+                    <span>Supabase</span>
                   </div>
                 </div>
-                <i class="fa-solid fa-arrow-right flow-arrow" aria-hidden="true"></i>
+                <i class="fa-solid fa-chevron-right flow-arrow" aria-hidden="true"></i>
                 <div class="flow-step">
                   <span class="flow-icon tg"><i class="fa-brands fa-telegram"></i></span>
                   <div class="flow-text">
@@ -842,9 +842,9 @@
                 </div>
               </div>
               <p class="project-desc">
-                Modular <strong>PlatformIO</strong> C++ firmware for <strong>ESP32</strong> with Multi-WiFi failover (Home Wi-Fi + Mobile Hotspot), 
-                brownout protection, and smart retry logic. Sends live sensor readings over HTTPS to a <strong>Supabase</strong> website backend 
-                connected with a <strong>Telegram Bot</strong> for real-time monitoring.
+                Built for reliable remote telemetry even when Wi-Fi drops. The <strong>ESP32</strong> auto-switches between home Wi-Fi and a mobile hotspot, 
+                handles brownouts and failed requests with smart retries, and posts live temperature readings over HTTPS to <strong>Supabase</strong> — 
+                powering a web dashboard and <strong>Telegram Bot</strong> alerts.
               </p>
               <div class="project-pills">
                 <span>ESP32</span>
@@ -878,7 +878,7 @@
               </div>
             </article>
 
-            <!-- Project 2: AI / ML Pipeline -->
+            <!-- Project 3: AI / ML Pipeline -->
             <article class="project-card">
               <div class="project-top">
                 <span class="project-tag"><i class="fa-solid fa-brain"></i> Machine Learning</span>
@@ -902,7 +902,7 @@
               </div>
             </article>
 
-            <!-- Project 3: Competitive Programming Vault -->
+            <!-- Project 4: Competitive Programming Vault -->
             <article class="project-card">
               <div class="project-top">
                 <span class="project-tag"><i class="fa-solid fa-code"></i> Algorithms</span>
