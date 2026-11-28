@@ -234,14 +234,14 @@ strong {
   color: #0f172a;
 }
 
-.logo-mark {
-  background: #0f172a;
-  color: #ffffff;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.2rem 0.55rem;
+.logo-img {
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-sm);
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
 .nav-list {
