@@ -1966,7 +1966,6 @@ strong {
 .project-card {
   background: #ffffff;
   border: 1.5px solid var(--proj-border, #cbd5e1);
-  border-top: 4px solid var(--proj-accent, #64748b);
   border-radius: var(--radius-md);
   padding: 1.75rem;
   display: flex;
@@ -2126,7 +2125,6 @@ strong {
 
 .project-card:hover {
   border-color: var(--proj-hover-border, #94a3b8);
-  border-top-color: var(--proj-accent, #64748b);
   transform: translateY(-4px);
   box-shadow: 0 12px 28px -4px var(--proj-shadow, rgba(15, 23, 42, 0.12));
 }
