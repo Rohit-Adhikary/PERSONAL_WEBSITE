@@ -1075,19 +1075,6 @@ strong {
   color: #475569;
 }
 
-.cf-api-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #047857;
-  background: #d1fae5;
-  border: 1px solid #a7f3d0;
-  padding: 0.2rem 0.65rem;
-  border-radius: 9999px;
-}
-
 .pulse-dot {
   width: 7px;
   height: 7px;

@@ -296,23 +296,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function setStatusPill(pill, label) {
-    if (!pill) return;
-    pill.innerHTML = '';
-    const dot = document.createElement('span');
-    dot.className = 'pulse-dot';
-    pill.appendChild(dot);
-    pill.appendChild(document.createTextNode(` ${label}`));
-  }
-
   /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
    */
   async function syncCodeforcesLive() {
     const handle = 'Rohit_Adhikari';
-    const pill = document.getElementById('cf-api-pill');
-    let liveSynced = false;
 
     try {
       const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
@@ -326,7 +315,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const infoData = await infoRes.value.json();
         if (infoData.status === 'OK' && infoData.result && infoData.result.length > 0) {
           const u = infoData.result[0];
-          liveSynced = true;
 
           // Avatar
           const avatarImg = document.getElementById('cf-avatar-img');
@@ -373,7 +361,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (ratingRes.status === 'fulfilled' && ratingRes.value.ok) {
         const ratingData = await ratingRes.value.json();
         if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
-          liveSynced = true;
           const contestsEl = document.getElementById('cf-stat-contests');
           if (contestsEl) {
             contestsEl.textContent = ratingData.result.length;
@@ -385,7 +372,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
         const statusData = await statusRes.value.json();
         if (statusData.status === 'OK' && statusData.result) {
-          liveSynced = true;
           const submissions = statusData.result;
           const liveDateMap = {};
           const solvedSet = new Set();
@@ -446,11 +432,8 @@ document.addEventListener('DOMContentLoaded', () => {
           buildSubmissionHeatmap(liveDateMap);
         }
       }
-
-      setStatusPill(pill, liveSynced ? 'Live API Connected' : 'Profile Connected');
     } catch (e) {
       console.log('CF live sync notice:', e);
-      setStatusPill(pill, 'Profile Connected');
     }
   }
 
@@ -460,20 +443,13 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   async function syncLeetCodeLive() {
     const handle = 'RohitAdhikary';
-    const pill = document.getElementById('lc-api-pill');
 
     try {
       const resp = await fetch(`https://leetcode-api-faisalshohag.vercel.app/${handle}`);
-      if (!resp.ok) {
-        setStatusPill(pill, 'Connected Profile');
-        return;
-      }
+      if (!resp.ok) return;
 
       const data = await resp.json();
-      if (!data || typeof data.totalSolved !== 'number') {
-        setStatusPill(pill, 'Connected Profile');
-        return;
-      }
+      if (!data || typeof data.totalSolved !== 'number') return;
 
       // Update total solved count
       const totalSolvedEl = document.getElementById('lc-stat-total');
@@ -512,11 +488,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hardBar && typeof data.hardSolved === 'number') {
         hardBar.style.width = (data.hardSolved > 0 ? Math.min(100, Math.max(10, data.hardSolved * 20)) : 0) + '%';
       }
-
-      setStatusPill(pill, 'Live API Connected');
     } catch (e) {
       console.log('LeetCode live sync notice:', e);
-      setStatusPill(pill, 'Connected Profile');
     }
   }
 
