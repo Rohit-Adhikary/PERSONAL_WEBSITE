@@ -352,6 +352,8 @@ strong {
   font-size: 1.14rem;
   line-height: 1.85;
   color: #57534e;
+  text-align: justify;
+  text-justify: inter-word;
   margin-bottom: 0;
 }
 
