@@ -320,12 +320,14 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   async function syncCodeforcesLive() {
     const handle = 'Rohit_Adhikari';
+    // Private group/mashup solves omitted from Codeforces' public user.status API (503 profile - 499 public)
+    const CF_PRIVATE_SOLVED_OFFSET = 4;
 
     try {
       const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
         fetch(`https://codeforces.com/api/user.info?handles=${handle}`),
         fetch(`https://codeforces.com/api/user.rating?handle=${handle}`),
-        fetch(`https://codeforces.com/api/user.status?handle=${handle}`)
+        fetch(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`)
       ]);
 
       // 1. User Info
@@ -428,10 +430,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           });
 
-          // Update Exact Solved Count
+          // Update Exact Solved Count (public API solves + private group offset)
           const solvedEl = document.getElementById('cf-stat-solved');
           if (solvedEl && solvedSet.size > 0) {
-            solvedEl.textContent = solvedSet.size;
+            solvedEl.textContent = solvedSet.size + CF_PRIVATE_SOLVED_OFFSET;
           }
 
           // Update Total Submissions
