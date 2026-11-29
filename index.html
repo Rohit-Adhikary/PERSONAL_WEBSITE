@@ -32,8 +32,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Stylesheet (Cache Buster v32.0 - Clean hero social chips without handles) -->
-  <link rel="stylesheet" href="css/style.css?v=32.0" />
+  <!-- Stylesheet (Cache Buster v34.0 - Rank-colored CF ratings, exact solved count, clean heatmap title) -->
+  <link rel="stylesheet" href="css/style.css?v=34.0" />
 </head>
 <body>
 
@@ -388,13 +388,13 @@
               </div>
 
               <div class="cf-rating-tags">
-                <span class="cf-rank-badge rank-newbie" id="cf-rank-badge"><i class="fa-solid fa-award"></i> <span id="cf-rank-title">Newbie</span></span>
-                <div class="cf-rating-box">
-                  <span class="cf-rating-val" id="cf-max-rating">1153</span>
+                <span class="cf-rank-badge rank-pupil" id="cf-rank-badge"><i class="fa-solid fa-award"></i> <span id="cf-rank-title">Pupil</span></span>
+                <div class="cf-rating-box rank-pupil" id="cf-max-rating-box">
+                  <span class="cf-rating-val" id="cf-max-rating">1276</span>
                   <span class="cf-rating-lbl">Max Rating</span>
                 </div>
-                <div class="cf-rating-box">
-                  <span class="cf-rating-val" id="cf-current-rating">1153</span>
+                <div class="cf-rating-box rank-pupil" id="cf-current-rating-box">
+                  <span class="cf-rating-val" id="cf-current-rating">1276</span>
                   <span class="cf-rating-lbl">Current Rating</span>
                 </div>
               </div>
@@ -403,7 +403,7 @@
             <!-- 4-Stat Metric Row -->
             <div class="cf-metrics-grid">
               <div class="cf-metric-item">
-                <span class="cf-metric-number" id="cf-stat-solved">489+</span>
+                <span class="cf-metric-number" id="cf-stat-solved">499</span>
                 <span class="cf-metric-label">Distinct Problems Solved</span>
               </div>
               <div class="cf-metric-item">
@@ -427,8 +427,7 @@
               <div class="heatmap-title-group">
                 <i class="fa-regular fa-calendar-check"></i>
                 <div>
-                  <h4>Submission Activity Calendar (@Rohit_Adhikari)</h4>
-                  <p>Daily problem-solving timeline and coding consistency over the past year.</p>
+                  <h4>Submission Activity Calendar</h4>
                 </div>
               </div>
               <div class="heatmap-legend">
@@ -891,6 +890,6 @@
     </div>
   </footer>
 
-  <script src="js/main.js?v=26.0"></script>
+  <script src="js/main.js?v=34.0"></script>
 </body>
 </html>

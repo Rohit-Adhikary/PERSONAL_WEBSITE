@@ -297,6 +297,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
+   * Map a numeric Codeforces rating to its official rank color class
+   */
+  function getCodeforcesRankClass(rating) {
+    const r = Number(rating);
+    if (!Number.isFinite(r)) return 'rank-newbie';
+    if (r >= 3000) return 'rank-legendary-grandmaster';
+    if (r >= 2600) return 'rank-international-grandmaster';
+    if (r >= 2400) return 'rank-grandmaster';
+    if (r >= 2300) return 'rank-international-master';
+    if (r >= 2100) return 'rank-master';
+    if (r >= 1900) return 'rank-candidate-master';
+    if (r >= 1600) return 'rank-expert';
+    if (r >= 1400) return 'rank-specialist';
+    if (r >= 1200) return 'rank-pupil';
+    return 'rank-newbie';
+  }
+
+  /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
    */
@@ -327,12 +345,24 @@ document.addEventListener('DOMContentLoaded', () => {
             avatarImg.src = u.avatar.startsWith('//') ? `https:${u.avatar}` : u.avatar;
           }
 
-          // Rating
+          // Rating & official CF color tier per rating box
           const maxRatingEl = document.getElementById('cf-max-rating');
-          if (maxRatingEl && u.maxRating !== undefined) maxRatingEl.textContent = u.maxRating;
+          const maxRatingBox = document.getElementById('cf-max-rating-box');
+          if (maxRatingEl && u.maxRating !== undefined) {
+            maxRatingEl.textContent = u.maxRating;
+            if (maxRatingBox) {
+              maxRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(u.maxRating)}`;
+            }
+          }
 
           const currRatingEl = document.getElementById('cf-current-rating');
-          if (currRatingEl && u.rating !== undefined) currRatingEl.textContent = u.rating;
+          const currRatingBox = document.getElementById('cf-current-rating-box');
+          if (currRatingEl && u.rating !== undefined) {
+            currRatingEl.textContent = u.rating;
+            if (currRatingBox) {
+              currRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(u.rating)}`;
+            }
+          }
 
           // Rank
           const rankTitleEl = document.getElementById('cf-rank-title');
@@ -398,10 +428,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           });
 
-          // Update Solved Count
+          // Update Exact Solved Count
           const solvedEl = document.getElementById('cf-stat-solved');
           if (solvedEl && solvedSet.size > 0) {
-            solvedEl.textContent = `${solvedSet.size}+`;
+            solvedEl.textContent = solvedSet.size;
           }
 
           // Update Total Submissions

@@ -1133,6 +1133,9 @@ strong {
   padding: 0.45rem 1rem;
   border-radius: 9999px;
   letter-spacing: 0.02em;
+  background: var(--cf-tier-bg, #f1f5f9);
+  color: var(--cf-tier-color, #475569);
+  border: 1.5px solid var(--cf-tier-border, #cbd5e1);
 }
 
 .cf-rating-tags {
@@ -1142,75 +1145,83 @@ strong {
   flex-wrap: wrap;
 }
 
-.cf-rank-badge.rank-newbie {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1.5px solid #cbd5e1;
+.rank-newbie {
+  --cf-tier-bg: #f1f5f9;
+  --cf-tier-border: #cbd5e1;
+  --cf-tier-color: #475569;
+  --cf-tier-sub: #64748b;
 }
 
-.cf-rank-badge.rank-pupil {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1.5px solid #86efac;
+.rank-pupil {
+  --cf-tier-bg: #dcfce7;
+  --cf-tier-border: #86efac;
+  --cf-tier-color: #15803d;
+  --cf-tier-sub: #166534;
 }
 
-.cf-rank-badge.rank-specialist {
-  background: #e0f2fe;
-  color: #0369a1;
-  border: 1.5px solid #7dd3fc;
+.rank-specialist {
+  --cf-tier-bg: #cffafe;
+  --cf-tier-border: #67e8f9;
+  --cf-tier-color: #0e7490;
+  --cf-tier-sub: #155e75;
 }
 
-.cf-rank-badge.rank-expert {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1.5px solid #93c5fd;
+.rank-expert {
+  --cf-tier-bg: #dbeafe;
+  --cf-tier-border: #93c5fd;
+  --cf-tier-color: #1d4ed8;
+  --cf-tier-sub: #1e40af;
 }
 
-.cf-rank-badge.rank-candidate-master {
-  background: #faf5ff;
-  color: #7e22ce;
-  border: 1.5px solid #d8b4fe;
+.rank-candidate-master {
+  --cf-tier-bg: #f3e8ff;
+  --cf-tier-border: #d8b4fe;
+  --cf-tier-color: #7e22ce;
+  --cf-tier-sub: #6b21a8;
 }
 
-.cf-rank-badge.rank-master,
-.cf-rank-badge.rank-international-master {
-  background: #fff7ed;
-  color: #c2410c;
-  border: 1.5px solid #fdba74;
+.rank-master,
+.rank-international-master {
+  --cf-tier-bg: #ffedd5;
+  --cf-tier-border: #fdba74;
+  --cf-tier-color: #c2410c;
+  --cf-tier-sub: #9a3412;
 }
 
-.cf-rank-badge.rank-grandmaster,
-.cf-rank-badge.rank-international-grandmaster,
-.cf-rank-badge.rank-legendary-grandmaster {
-  background: #fef2f2;
-  color: #b91c1c;
-  border: 1.5px solid #fca5a5;
+.rank-grandmaster,
+.rank-international-grandmaster,
+.rank-legendary-grandmaster {
+  --cf-tier-bg: #fee2e2;
+  --cf-tier-border: #fca5a5;
+  --cf-tier-color: #b91c1c;
+  --cf-tier-sub: #991b1b;
 }
 
 .cf-rating-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--cf-tier-bg, #f8fafc);
+  border: 1.5px solid var(--cf-tier-border, #e2e8f0);
   padding: 0.45rem 0.95rem;
   border-radius: var(--radius-sm);
+  transition: all var(--transition-fast);
 }
 
 .cf-rating-val {
   font-size: 1.25rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--cf-tier-color, #0f172a);
   font-family: var(--font-mono);
   line-height: 1.1;
 }
 
 .cf-rating-lbl {
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--cf-tier-sub, #64748b);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .cf-metrics-grid {
@@ -1284,7 +1295,7 @@ strong {
 .heatmap-title-group h4 {
   font-size: 1.15rem;
   color: #0f172a;
-  margin-bottom: 0.15rem;
+  margin-bottom: 0;
 }
 
 .heatmap-title-group p {
