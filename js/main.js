@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function categorizeLanguage(lang) {
     const normalized = String(lang || '').toLowerCase();
     if (normalized.includes('c++') || normalized.includes('g++') || normalized.includes('clang++')) {
-      return { key: 'cpp', label: 'C++ (C++23 / C++20 / C++17)' };
+      return { key: 'cpp', label: 'C++' };
     }
     if ((normalized.includes('gnu c') || normalized.startsWith('clang') || normalized === 'c') && !normalized.includes('c#')) {
       return { key: 'c', label: 'GNU C11' };
