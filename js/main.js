@@ -314,14 +314,211 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'rank-newbie';
   }
 
+  const CF_HANDLE = 'Rohit_Adhikari';
+  // Private group/mashup solves omitted from Codeforces' public user.status API (503 profile - 499 public)
+  const CF_PRIVATE_SOLVED_OFFSET = 4;
+
+  let solvedProblemsList = [];
+  let cfStatusSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
+
+  function getCodeforcesProblemCode(problem) {
+    if (!problem) return '';
+    const cid = Number(problem.contestId);
+    const idx = problem.index || '';
+    if (Number.isFinite(cid)) {
+      return cid >= 100000 ? `Gym ${cid}${idx}` : `${cid}${idx}`;
+    }
+    return `${problem.problemsetName || 'CF'} ${idx}`.trim();
+  }
+
+  function getCodeforcesProblemUrl(problem) {
+    if (!problem) return 'https://codeforces.com/problemset';
+    if (problem.problemsetName === 'acmsguru' && problem.index) {
+      return `https://codeforces.com/problemsets/acmsguru/problem/99999/${encodeURIComponent(problem.index)}`;
+    }
+    const cid = Number(problem.contestId);
+    if (Number.isFinite(cid) && problem.index) {
+      const section = cid >= 100000 ? 'gym' : 'contest';
+      return `https://codeforces.com/${section}/${cid}/problem/${encodeURIComponent(problem.index)}`;
+    }
+    return 'https://codeforces.com/problemset';
+  }
+
+  function formatSolvedDate(unixSeconds) {
+    if (!unixSeconds) return '';
+    const d = new Date(unixSeconds * 1000);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  }
+
+  function matchesRatingBucket(rating, bucket) {
+    if (bucket === 'all') return true;
+    if (bucket === 'unrated') return rating === null;
+    if (rating === null) return false;
+    if (bucket === 'under1000') return rating < 1000;
+    if (bucket === '1000-1199') return rating >= 1000 && rating <= 1199;
+    if (bucket === '1200-1399') return rating >= 1200 && rating <= 1399;
+    if (bucket === '1400-1599') return rating >= 1400 && rating <= 1599;
+    if (bucket === '1600+') return rating >= 1600;
+    return true;
+  }
+
+  function renderSolvedProblemsList() {
+    const listEl = document.getElementById('cf-problems-list');
+    const countEl = document.getElementById('cf-problem-match-count');
+    const subtitleEl = document.getElementById('cf-problems-subtitle');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+
+    if (cfStatusSyncState === 'loading' && solvedProblemsList.length === 0) {
+      if (countEl) countEl.textContent = 'Fetching solved problems...';
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = 'Loading your solved problems from Codeforces...';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    if (cfStatusSyncState === 'error' && solvedProblemsList.length === 0) {
+      if (countEl) countEl.textContent = 'Unable to load problems';
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      const msg = document.createElement('p');
+      msg.textContent = 'Could not reach the Codeforces API right now.';
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'cf-retry-btn';
+      retryBtn.textContent = 'Try Again';
+      retryBtn.addEventListener('click', () => {
+        syncCodeforcesLive();
+      });
+      empty.appendChild(msg);
+      empty.appendChild(retryBtn);
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const searchInput = document.getElementById('cf-problem-search');
+    const ratingSelect = document.getElementById('cf-problem-rating-filter');
+    const sortSelect = document.getElementById('cf-problem-sort');
+
+    const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+    const ratingBucket = ratingSelect ? ratingSelect.value : 'all';
+    const sortOrder = sortSelect ? sortSelect.value : 'recent';
+
+    if (subtitleEl && solvedProblemsList.length > 0) {
+      const publicTotal = solvedProblemsList.length;
+      const grandTotal = publicTotal + CF_PRIVATE_SOLVED_OFFSET;
+      subtitleEl.textContent = CF_PRIVATE_SOLVED_OFFSET > 0
+        ? `${publicTotal} public solved problems (+${CF_PRIVATE_SOLVED_OFFSET} private group = ${grandTotal} total) · Click any problem to view it on Codeforces`
+        : `${publicTotal} solved problems · Click any problem to view it on Codeforces`;
+    }
+
+    const filtered = solvedProblemsList.filter(p => {
+      if (!matchesRatingBucket(p.rating, ratingBucket)) return false;
+      if (!query) return true;
+      return (
+        p.name.toLowerCase().includes(query) ||
+        p.code.toLowerCase().includes(query) ||
+        p.tags.some(t => t.toLowerCase().includes(query))
+      );
+    });
+
+    filtered.sort((a, b) => {
+      if (sortOrder === 'rating-desc') {
+        return (b.rating ?? -1) - (a.rating ?? -1) || b.solvedAt - a.solvedAt;
+      }
+      if (sortOrder === 'rating-asc') {
+        return (a.rating ?? 99999) - (b.rating ?? 99999) || b.solvedAt - a.solvedAt;
+      }
+      if (sortOrder === 'contest-desc') {
+        return b.contestId - a.contestId || a.index.localeCompare(b.index);
+      }
+      return b.solvedAt - a.solvedAt;
+    });
+
+    if (countEl) {
+      countEl.textContent = filtered.length === solvedProblemsList.length
+        ? `${filtered.length} problem${filtered.length === 1 ? '' : 's'}`
+        : `Showing ${filtered.length} of ${solvedProblemsList.length} problems`;
+    }
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = 'No solved problems match your filter.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(p => {
+      const row = document.createElement('a');
+      row.className = 'cf-problem-row';
+      row.href = p.url;
+      row.target = '_blank';
+      row.rel = 'noopener noreferrer';
+
+      const main = document.createElement('div');
+      main.className = 'cf-problem-main';
+
+      const titleLine = document.createElement('div');
+      titleLine.className = 'cf-problem-title-line';
+
+      const codeBadge = document.createElement('span');
+      codeBadge.className = 'cf-problem-code';
+      codeBadge.textContent = p.code;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cf-problem-name';
+      nameEl.textContent = p.name;
+
+      titleLine.appendChild(codeBadge);
+      titleLine.appendChild(nameEl);
+      main.appendChild(titleLine);
+
+      if (p.tags.length > 0) {
+        const tagsWrap = document.createElement('div');
+        tagsWrap.className = 'cf-problem-tags';
+        p.tags.slice(0, 4).forEach(tag => {
+          const tagEl = document.createElement('span');
+          tagEl.className = 'cf-problem-tag';
+          tagEl.textContent = tag;
+          tagsWrap.appendChild(tagEl);
+        });
+        main.appendChild(tagsWrap);
+      }
+
+      const right = document.createElement('div');
+      right.className = 'cf-problem-right';
+
+      const ratingBadge = document.createElement('span');
+      ratingBadge.className = p.rating !== null
+        ? `cf-problem-rating ${getCodeforcesRankClass(p.rating)}`
+        : 'cf-problem-rating';
+      ratingBadge.textContent = p.rating !== null ? String(p.rating) : 'Unrated';
+
+      const metaEl = document.createElement('span');
+      metaEl.className = 'cf-problem-meta';
+      const dateStr = formatSolvedDate(p.solvedAt);
+      metaEl.textContent = dateStr ? `${p.language} · ${dateStr}` : p.language;
+
+      right.appendChild(ratingBadge);
+      right.appendChild(metaEl);
+
+      row.appendChild(main);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+  }
+
   /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
    */
   async function syncCodeforcesLive() {
-    const handle = 'Rohit_Adhikari';
-    // Private group/mashup solves omitted from Codeforces' public user.status API (503 profile - 499 public)
-    const CF_PRIVATE_SOLVED_OFFSET = 4;
+    const handle = CF_HANDLE;
+    cfStatusSyncState = 'loading';
 
     try {
       const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
@@ -401,12 +598,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // 3. User Submissions (Status)
+      let statusOk = false;
       if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
         const statusData = await statusRes.value.json();
         if (statusData.status === 'OK' && statusData.result) {
+          statusOk = true;
           const submissions = statusData.result;
           const liveDateMap = {};
-          const solvedSet = new Set();
+          const solvedMap = new Map();
           const langMap = {};
 
           submissions.forEach(sub => {
@@ -426,14 +625,32 @@ document.addEventListener('DOMContentLoaded', () => {
               const probKey = sub.problem.contestId
                 ? `${sub.problem.contestId}_${sub.problem.index}`
                 : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name}_${sub.problem.index}`;
-              solvedSet.add(probKey);
+
+              const existing = solvedMap.get(probKey);
+              if (!existing || ts > existing.solvedAt) {
+                solvedMap.set(probKey, {
+                  key: probKey,
+                  code: getCodeforcesProblemCode(sub.problem),
+                  name: sub.problem.name || 'Untitled Problem',
+                  contestId: Number(sub.problem.contestId) || 0,
+                  index: sub.problem.index || '',
+                  rating: typeof sub.problem.rating === 'number' ? sub.problem.rating : null,
+                  tags: Array.isArray(sub.problem.tags) ? sub.problem.tags : [],
+                  language: categorizeLanguage(lang).label,
+                  solvedAt: ts,
+                  url: getCodeforcesProblemUrl(sub.problem)
+                });
+              }
             }
           });
 
+          solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
+          cfStatusSyncState = 'loaded';
+
           // Update Exact Solved Count (public API solves + private group offset)
           const solvedEl = document.getElementById('cf-stat-solved');
-          if (solvedEl && solvedSet.size > 0) {
-            solvedEl.textContent = solvedSet.size + CF_PRIVATE_SOLVED_OFFSET;
+          if (solvedEl && solvedMap.size > 0) {
+            solvedEl.textContent = solvedMap.size + CF_PRIVATE_SOLVED_OFFSET;
           }
 
           // Update Total Submissions
@@ -464,8 +681,18 @@ document.addEventListener('DOMContentLoaded', () => {
           buildSubmissionHeatmap(liveDateMap);
         }
       }
+
+      if (!statusOk) {
+        cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
+      }
     } catch (e) {
+      cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
       console.log('CF live sync notice:', e);
+    }
+
+    const modalEl = document.getElementById('cf-problems-modal');
+    if (modalEl && modalEl.getAttribute('hidden') === null) {
+      renderSolvedProblemsList();
     }
   }
 
@@ -525,6 +752,60 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  const solvedTriggerBtn = document.getElementById('cf-solved-trigger');
+  const problemsModal = document.getElementById('cf-problems-modal');
+  const problemsCloseBtn = document.getElementById('cf-problems-close');
+  const problemSearchInput = document.getElementById('cf-problem-search');
+  const problemRatingFilter = document.getElementById('cf-problem-rating-filter');
+  const problemSortSelect = document.getElementById('cf-problem-sort');
+
+  function openSolvedProblemsModal() {
+    if (!problemsModal) return;
+    problemsModal.removeAttribute('hidden');
+    if (document.body && document.body.style) {
+      document.body.style.overflow = 'hidden';
+    }
+    if (cfStatusSyncState === 'idle' || cfStatusSyncState === 'error') {
+      syncCodeforcesLive();
+    }
+    renderSolvedProblemsList();
+    if (problemSearchInput && typeof problemSearchInput.focus === 'function') {
+      problemSearchInput.focus();
+    }
+  }
+
+  function closeSolvedProblemsModal() {
+    if (!problemsModal || problemsModal.getAttribute('hidden') !== null) return;
+    problemsModal.setAttribute('hidden', '');
+    if (document.body && document.body.style) {
+      document.body.style.overflow = '';
+    }
+    if (solvedTriggerBtn && typeof solvedTriggerBtn.focus === 'function') {
+      solvedTriggerBtn.focus();
+    }
+  }
+
+  if (solvedTriggerBtn && problemsModal) {
+    solvedTriggerBtn.addEventListener('click', openSolvedProblemsModal);
+    problemsModal.addEventListener('click', (e) => {
+      if (e.target === problemsModal) {
+        closeSolvedProblemsModal();
+      }
+    });
+  }
+  if (problemsCloseBtn) {
+    problemsCloseBtn.addEventListener('click', closeSolvedProblemsModal);
+  }
+  if (problemSearchInput) {
+    problemSearchInput.addEventListener('input', renderSolvedProblemsList);
+  }
+  if (problemRatingFilter) {
+    problemRatingFilter.addEventListener('change', renderSolvedProblemsList);
+  }
+  if (problemSortSelect) {
+    problemSortSelect.addEventListener('change', renderSolvedProblemsList);
+  }
+
   // Trigger live sync in background
   syncCodeforcesLive();
   syncLeetCodeLive();
@@ -539,11 +820,15 @@ document.addEventListener('DOMContentLoaded', () => {
         ? '<i class="fa-solid fa-xmark"></i>' 
         : '<i class="fa-solid fa-bars"></i>';
     });
+  }
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (problemsModal && problemsModal.getAttribute('hidden') === null) {
+        closeSolvedProblemsModal();
+      } else {
         closeMobileMenu();
       }
-    });
-  }
+    }
+  });
 });

@@ -32,8 +32,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Stylesheet (Cache Buster v40.0 - Platform SVG logos, clean title, remove footer) -->
-  <link rel="stylesheet" href="css/style.css?v=41.0" />
+  <!-- Stylesheet (Cache Buster v42.0 - Solved CF problems modal) -->
+  <link rel="stylesheet" href="css/style.css?v=42.0" />
 </head>
 <body>
 
@@ -413,10 +413,10 @@
 
             <!-- 4-Stat Metric Row -->
             <div class="cf-metrics-grid">
-              <div class="cf-metric-item">
+              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-solved-trigger" aria-haspopup="dialog" aria-controls="cf-problems-modal" title="Click to view all solved Codeforces problems">
                 <span class="cf-metric-number" id="cf-stat-solved">503</span>
                 <span class="cf-metric-label">Distinct Problems Solved</span>
-              </div>
+              </button>
               <div class="cf-metric-item">
                 <span class="cf-metric-number" id="cf-stat-contests">30</span>
                 <span class="cf-metric-label">Contests Participated</span>
@@ -864,6 +864,49 @@
 
   </main>
 
-  <script src="js/main.js?v=40.0"></script>
+  <!-- Solved Codeforces Problems Modal -->
+  <div class="cf-modal-backdrop" id="cf-problems-modal" role="dialog" aria-modal="true" aria-labelledby="cf-problems-modal-title" hidden>
+    <div class="cf-modal-card">
+      <div class="cf-modal-header">
+        <div>
+          <h3 id="cf-problems-modal-title">Solved Codeforces Problems</h3>
+          <p class="cf-modal-subtitle" id="cf-problems-subtitle">Click any problem to view it on Codeforces</p>
+        </div>
+        <button type="button" class="cf-modal-close" id="cf-problems-close" aria-label="Close problem list">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="cf-modal-controls">
+        <div class="cf-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="cf-problem-search" placeholder="Search by problem name, ID (e.g. 1950A), or tag..." autocomplete="off" aria-label="Search solved problems" />
+        </div>
+        <select id="cf-problem-rating-filter" aria-label="Filter by rating">
+          <option value="all">All Ratings</option>
+          <option value="under1000">Below 1000</option>
+          <option value="1000-1199">1000 – 1199</option>
+          <option value="1200-1399">1200 – 1399</option>
+          <option value="1400-1599">1400 – 1599</option>
+          <option value="1600+">1600+</option>
+          <option value="unrated">Unrated</option>
+        </select>
+        <select id="cf-problem-sort" aria-label="Sort problems">
+          <option value="recent">Newest Solved</option>
+          <option value="rating-desc">Highest Rating</option>
+          <option value="rating-asc">Lowest Rating</option>
+          <option value="contest-desc">Latest Contest</option>
+        </select>
+      </div>
+
+      <div class="cf-modal-meta-bar">
+        <span id="cf-problem-match-count">Loading problems...</span>
+      </div>
+
+      <div class="cf-problems-list" id="cf-problems-list"></div>
+    </div>
+  </div>
+
+  <script src="js/main.js?v=41.0"></script>
 </body>
 </html>
