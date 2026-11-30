@@ -546,18 +546,4 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
-
-  // Footer "Back to top" button scrolls smoothly to top of current view
-  const backToTopBtn = document.getElementById('back-to-top');
-  if (backToTopBtn) {
-    backToTopBtn.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
-
-  // Dynamic Year in footer
-  const yearElement = document.getElementById('year');
-  if (yearElement) {
-    yearElement.textContent = new Date().getFullYear();
-  }
 });

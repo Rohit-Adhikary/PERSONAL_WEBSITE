@@ -84,7 +84,7 @@ strong {
   position: relative;
   width: 100%;
   overflow-x: hidden;
-  min-height: calc(100vh - var(--nav-height) - 100px);
+  min-height: 100vh;
 }
 
 .tab-panel {
@@ -141,7 +141,7 @@ strong {
 .contact-section {
   padding-top: calc(var(--nav-height) + 3.5rem);
   padding-bottom: 5.5rem;
-  min-height: calc(100vh - var(--nav-height));
+  min-height: 100vh;
   box-sizing: border-box;
 }
 
@@ -939,6 +939,52 @@ strong {
   color: #0f172a;
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.platform-logo {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.cf-bar-yellow {
+  fill: #f5b700;
+}
+
+.cf-bar-blue {
+  fill: #1f8acb;
+}
+
+.cf-bar-red {
+  fill: #b41e26;
+}
+
+.lc-logo-curve {
+  fill: #ffa116;
+}
+
+.lc-logo-bar {
+  fill: #64748b;
+}
+
+.logo-kaggle {
+  fill: #20beff;
+}
+
+.social-chip .platform-logo {
+  width: 17px;
+  height: 17px;
+}
+
+.lc-avatar .platform-logo {
+  width: 24px;
+  height: 24px;
+}
+
+.lc-avatar .lc-logo-curve,
+.lc-avatar .lc-logo-bar {
+  fill: #ffffff;
 }
 
 /* ==========================================================================
@@ -2422,6 +2468,15 @@ strong {
 .chip-codeforces:hover i {
   color: #ffffff;
 }
+.chip-codeforces:hover .cf-bar-yellow {
+  fill: #fde047;
+}
+.chip-codeforces:hover .cf-bar-blue {
+  fill: #ffffff;
+}
+.chip-codeforces:hover .cf-bar-red {
+  fill: #fca5a5;
+}
 
 .chip-leetcode {
   background: #ffffff !important;
@@ -2441,6 +2496,10 @@ strong {
 }
 .chip-leetcode:hover i {
   color: #ffffff;
+}
+.chip-leetcode:hover .lc-logo-curve,
+.chip-leetcode:hover .lc-logo-bar {
+  fill: #ffffff;
 }
 
 .chip-kaggle {
@@ -2462,45 +2521,8 @@ strong {
 .chip-kaggle:hover i {
   color: #ffffff;
 }
-
-/* ==========================================================================
-   FOOTER
-   ========================================================================== */
-.footer {
-  background: #0f172a;
-  border-top: 1px solid #1e293b;
-  padding: 2.75rem 0;
-  font-size: 0.9rem;
-  color: #94a3b8;
-}
-
-.footer-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.footer-left p {
-  color: #cbd5e1;
-}
-
-.back-link {
-  background: none;
-  border: none;
-  font: inherit;
-  cursor: pointer;
-  color: #94a3b8;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 500;
-  transition: color var(--transition-fast);
-}
-
-.back-link:hover {
-  color: #ffffff;
+.chip-kaggle:hover .logo-kaggle {
+  fill: #ffffff;
 }
 
 /* ==========================================================================
