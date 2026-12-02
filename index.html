@@ -32,8 +32,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
-  <!-- Stylesheet (Cache Buster v44.0 - Remove Connected Profile badge from Kaggle tab) -->
-  <link rel="stylesheet" href="css/style.css?v=44.0" />
+  <!-- Stylesheet (Cache Buster v45.0 - Contest history modal view) -->
+  <link rel="stylesheet" href="css/style.css?v=45.0" />
 </head>
 <body>
 
@@ -417,10 +417,10 @@
                 <span class="cf-metric-number" id="cf-stat-solved">503</span>
                 <span class="cf-metric-label">Distinct Problems Solved</span>
               </button>
-              <div class="cf-metric-item">
-                <span class="cf-metric-number" id="cf-stat-contests">30</span>
+              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-contests-trigger" aria-haspopup="dialog" aria-controls="cf-contests-modal" title="Click to view your Codeforces contest history">
+                <span class="cf-metric-number" id="cf-stat-contests">31</span>
                 <span class="cf-metric-label">Contests Participated</span>
-              </div>
+              </button>
               <div class="cf-metric-item">
                 <span class="cf-metric-number" id="cf-stat-submissions">938</span>
                 <span class="cf-metric-label">Total Submissions</span>
@@ -904,6 +904,52 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=43.0"></script>
+  <!-- Codeforces Contest History Modal -->
+  <div class="cf-modal-backdrop" id="cf-contests-modal" role="dialog" aria-modal="true" aria-labelledby="cf-contests-modal-title" hidden>
+    <div class="cf-modal-card cf-modal-card-wide">
+      <div class="cf-modal-header">
+        <div>
+          <h3 id="cf-contests-modal-title">Codeforces Contest History</h3>
+          <p class="cf-modal-subtitle" id="cf-contests-subtitle">Rated contests, rank placements, and rating progression</p>
+        </div>
+        <button type="button" class="cf-modal-close" id="cf-contests-close" aria-label="Close contest history">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="cf-modal-controls">
+        <div class="cf-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="cf-contest-search" placeholder="Search contest name (e.g. Div. 2, Educational, Round)..." autocomplete="off" aria-label="Search contests" />
+        </div>
+        <select id="cf-contest-filter" aria-label="Filter contests">
+          <option value="all">All Contests</option>
+          <option value="positive">Rating Gained (+)</option>
+          <option value="negative">Rating Dropped (-)</option>
+          <option value="div2">Div. 2</option>
+          <option value="div3">Div. 3</option>
+          <option value="div4">Div. 4</option>
+          <option value="edu">Educational</option>
+        </select>
+        <select id="cf-contest-sort" aria-label="Sort contests">
+          <option value="recent">Most Recent</option>
+          <option value="rank-asc">Best Rank</option>
+          <option value="delta-desc">Biggest Gain</option>
+          <option value="rating-desc">Highest Rating</option>
+        </select>
+      </div>
+
+      <div class="cf-modal-meta-bar">
+        <span id="cf-contest-match-count">Loading contests...</span>
+      </div>
+
+      <div class="cf-contests-scroll">
+        <div class="cf-contest-overview" id="cf-contest-overview"></div>
+        <div class="cf-contests-items" id="cf-contests-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/main.js?v=44.0"></script>
 </body>
 </html>

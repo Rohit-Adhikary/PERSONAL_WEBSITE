@@ -296,22 +296,30 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const CF_RANK_TIERS = [
+    { min: 3000, cls: 'rank-legendary-grandmaster', hex: '#b91c1c' },
+    { min: 2600, cls: 'rank-international-grandmaster', hex: '#b91c1c' },
+    { min: 2400, cls: 'rank-grandmaster', hex: '#b91c1c' },
+    { min: 2300, cls: 'rank-international-master', hex: '#c2410c' },
+    { min: 2100, cls: 'rank-master', hex: '#c2410c' },
+    { min: 1900, cls: 'rank-candidate-master', hex: '#7e22ce' },
+    { min: 1600, cls: 'rank-expert', hex: '#1d4ed8' },
+    { min: 1400, cls: 'rank-specialist', hex: '#0e7490' },
+    { min: 1200, cls: 'rank-pupil', hex: '#15803d' },
+    { min: -Infinity, cls: 'rank-newbie', hex: '#64748b' }
+  ];
+
+  function getCodeforcesRankTier(rating) {
+    const r = Number(rating);
+    if (!Number.isFinite(r)) return CF_RANK_TIERS[CF_RANK_TIERS.length - 1];
+    return CF_RANK_TIERS.find(t => r >= t.min) || CF_RANK_TIERS[CF_RANK_TIERS.length - 1];
+  }
+
   /**
    * Map a numeric Codeforces rating to its official rank color class
    */
   function getCodeforcesRankClass(rating) {
-    const r = Number(rating);
-    if (!Number.isFinite(r)) return 'rank-newbie';
-    if (r >= 3000) return 'rank-legendary-grandmaster';
-    if (r >= 2600) return 'rank-international-grandmaster';
-    if (r >= 2400) return 'rank-grandmaster';
-    if (r >= 2300) return 'rank-international-master';
-    if (r >= 2100) return 'rank-master';
-    if (r >= 1900) return 'rank-candidate-master';
-    if (r >= 1600) return 'rank-expert';
-    if (r >= 1400) return 'rank-specialist';
-    if (r >= 1200) return 'rank-pupil';
-    return 'rank-newbie';
+    return getCodeforcesRankTier(rating).cls;
   }
 
   const CF_HANDLE = 'Rohit_Adhikari';
@@ -319,7 +327,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const CF_PRIVATE_SOLVED_OFFSET = 4;
 
   let solvedProblemsList = [];
+  let contestHistoryList = [];
   let cfStatusSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
+  let cfRatingSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
 
   function getCodeforcesProblemCode(problem) {
     if (!problem) return '';
@@ -363,25 +373,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  function renderSolvedProblemsList() {
-    const listEl = document.getElementById('cf-problems-list');
-    const countEl = document.getElementById('cf-problem-match-count');
-    const subtitleEl = document.getElementById('cf-problems-subtitle');
-    if (!listEl) return;
-
-    listEl.innerHTML = '';
-
-    if (cfStatusSyncState === 'loading' && solvedProblemsList.length === 0) {
-      if (countEl) countEl.textContent = 'Fetching solved problems...';
+  function renderApiModalState({ syncState, hasData, listEl, countEl, loadingText, countLoadingText, emptyNoun }) {
+    if (syncState === 'loading' && !hasData) {
+      if (countEl) countEl.textContent = countLoadingText;
       const empty = document.createElement('div');
       empty.className = 'cf-problems-empty';
-      empty.textContent = 'Loading your solved problems from Codeforces...';
+      empty.textContent = loadingText;
       listEl.appendChild(empty);
-      return;
+      return true;
     }
 
-    if (cfStatusSyncState === 'error' && solvedProblemsList.length === 0) {
-      if (countEl) countEl.textContent = 'Unable to load problems';
+    if (syncState === 'error' && !hasData) {
+      if (countEl) countEl.textContent = `Unable to load ${emptyNoun}`;
       const empty = document.createElement('div');
       empty.className = 'cf-problems-empty';
       const msg = document.createElement('p');
@@ -396,6 +399,29 @@ document.addEventListener('DOMContentLoaded', () => {
       empty.appendChild(msg);
       empty.appendChild(retryBtn);
       listEl.appendChild(empty);
+      return true;
+    }
+
+    return false;
+  }
+
+  function renderSolvedProblemsList() {
+    const listEl = document.getElementById('cf-problems-list');
+    const countEl = document.getElementById('cf-problem-match-count');
+    const subtitleEl = document.getElementById('cf-problems-subtitle');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+
+    if (renderApiModalState({
+      syncState: cfStatusSyncState,
+      hasData: solvedProblemsList.length > 0,
+      listEl,
+      countEl,
+      loadingText: 'Loading your solved problems from Codeforces...',
+      countLoadingText: 'Fetching solved problems...',
+      emptyNoun: 'problems'
+    })) {
       return;
     }
 
@@ -512,6 +538,297 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function createSvgElement(tag, attrs = {}) {
+    const el = typeof document.createElementNS === 'function'
+      ? document.createElementNS('http://www.w3.org/2000/svg', tag)
+      : document.createElement(tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+    return el;
+  }
+
+  function buildRatingChartCard(contestsChronological) {
+    const card = document.createElement('div');
+    card.className = 'cf-chart-card';
+
+    const ratings = contestsChronological.map(c => c.newRating);
+    const minVal = Math.min(...ratings);
+    const maxVal = Math.max(...ratings);
+    const yMin = Math.floor((minVal - 60) / 100) * 100;
+    const yMax = Math.ceil((maxVal + 60) / 100) * 100;
+    const spanY = Math.max(100, yMax - yMin);
+
+    const head = document.createElement('div');
+    head.className = 'cf-chart-head';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'cf-chart-title';
+    titleEl.textContent = 'Rating Progression';
+    const rangeEl = document.createElement('span');
+    rangeEl.className = 'cf-chart-range';
+    rangeEl.textContent = `${minVal} – ${maxVal}`;
+    head.appendChild(titleEl);
+    head.appendChild(rangeEl);
+    card.appendChild(head);
+
+    const W = 640;
+    const H = 126;
+    const padX = 14;
+    const padY = 12;
+    const innerW = W - padX * 2;
+    const innerH = H - padY * 2;
+
+    const svg = createSvgElement('svg', {
+      class: 'cf-rating-chart-svg',
+      viewBox: `0 0 ${W} ${H}`,
+      role: 'img',
+      'aria-label': 'Codeforces rating progression chart'
+    });
+
+    // Subtle horizontal tier reference guides visible inside the range
+    [1200, 1400, 1600, 1900].forEach(lvl => {
+      if (lvl > yMin && lvl < yMax) {
+        const y = padY + innerH - ((lvl - yMin) / spanY) * innerH;
+        const line = createSvgElement('line', {
+          x1: padX,
+          y1: y.toFixed(1),
+          x2: W - padX,
+          y2: y.toFixed(1),
+          stroke: '#cbd5e1',
+          'stroke-width': '1',
+          'stroke-dasharray': '4 4'
+        });
+        svg.appendChild(line);
+      }
+    });
+
+    const points = contestsChronological.map((c, idx) => {
+      const x = contestsChronological.length === 1
+        ? W / 2
+        : padX + (idx / (contestsChronological.length - 1)) * innerW;
+      const y = padY + innerH - ((c.newRating - yMin) / spanY) * innerH;
+      return { x, y, contest: c };
+    });
+
+    if (points.length >= 2) {
+      const lineCoords = points.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+      const areaCoords = `${points[0].x.toFixed(1)},${H - padY} ${lineCoords} ${points[points.length - 1].x.toFixed(1)},${H - padY}`;
+
+      svg.appendChild(createSvgElement('polygon', {
+        points: areaCoords,
+        fill: 'rgba(2, 132, 199, 0.10)'
+      }));
+      svg.appendChild(createSvgElement('polyline', {
+        points: lineCoords,
+        fill: 'none',
+        stroke: '#0284c7',
+        'stroke-width': '2.2',
+        'stroke-linejoin': 'round',
+        'stroke-linecap': 'round'
+      }));
+    }
+
+    points.forEach(({ x, y, contest }) => {
+      const deltaStr = contest.delta >= 0 ? `+${contest.delta}` : String(contest.delta);
+      const circle = createSvgElement('circle', {
+        cx: x.toFixed(1),
+        cy: y.toFixed(1),
+        r: '4',
+        fill: getCodeforcesRankTier(contest.newRating).hex,
+        stroke: '#ffffff',
+        'stroke-width': '1.5'
+      });
+      const tip = createSvgElement('title');
+      tip.textContent = `#${contest.index} ${contest.contestName} · Rank #${contest.rank} · ${contest.oldRating} → ${contest.newRating} (${deltaStr})`;
+      circle.appendChild(tip);
+      svg.appendChild(circle);
+    });
+
+    card.appendChild(svg);
+    return card;
+  }
+
+  const CONTEST_FILTERS = {
+    all: () => true,
+    positive: c => c.delta > 0,
+    negative: c => c.delta < 0,
+    div2: c => c.contestName.toLowerCase().includes('div. 2'),
+    div3: c => c.contestName.toLowerCase().includes('div. 3'),
+    div4: c => c.contestName.toLowerCase().includes('div. 4'),
+    edu: c => c.contestName.toLowerCase().includes('educational')
+  };
+
+  function renderContestsModal() {
+    const overviewEl = document.getElementById('cf-contest-overview');
+    const listEl = document.getElementById('cf-contests-list');
+    const countEl = document.getElementById('cf-contest-match-count');
+    const subtitleEl = document.getElementById('cf-contests-subtitle');
+    if (!listEl) return;
+
+    if (overviewEl) overviewEl.innerHTML = '';
+    listEl.innerHTML = '';
+
+    if (renderApiModalState({
+      syncState: cfRatingSyncState,
+      hasData: contestHistoryList.length > 0,
+      listEl,
+      countEl,
+      loadingText: 'Loading your contest history from Codeforces...',
+      countLoadingText: 'Fetching contest history...',
+      emptyNoun: 'contests'
+    })) {
+      return;
+    }
+
+    if (contestHistoryList.length === 0) {
+      if (countEl) countEl.textContent = '0 contests';
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = 'No rated contests recorded yet.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const totalContests = contestHistoryList.length;
+    const bestRank = Math.min(...contestHistoryList.map(c => c.rank));
+    const bestDelta = Math.max(...contestHistoryList.map(c => c.delta));
+    const peakRating = Math.max(...contestHistoryList.map(c => c.newRating));
+
+    if (subtitleEl) {
+      subtitleEl.textContent = `${totalContests} rated contests · Best rank #${bestRank} · Peak rating ${peakRating}`;
+    }
+
+    if (overviewEl) {
+      const statsRow = document.createElement('div');
+      statsRow.className = 'cf-contest-stats-row';
+
+      const summaryCards = [
+        { val: String(totalContests), lbl: 'Contests', cls: '' },
+        { val: `#${bestRank}`, lbl: 'Best Rank', cls: '' },
+        { val: bestDelta >= 0 ? `+${bestDelta}` : String(bestDelta), lbl: 'Best Gain', cls: bestDelta > 0 ? 'positive' : '' },
+        { val: String(peakRating), lbl: 'Peak Rating', cls: 'rank', rankClass: getCodeforcesRankClass(peakRating) }
+      ];
+
+      summaryCards.forEach(item => {
+        const box = document.createElement('div');
+        box.className = item.rankClass
+          ? `cf-contest-stat-box rank-styled ${item.rankClass}`
+          : 'cf-contest-stat-box';
+        const valEl = document.createElement('span');
+        valEl.className = `cf-contest-stat-val${item.cls && item.cls !== 'rank' ? ` ${item.cls}` : ''}`;
+        valEl.textContent = item.val;
+        const lblEl = document.createElement('span');
+        lblEl.className = 'cf-contest-stat-lbl';
+        lblEl.textContent = item.lbl;
+        box.appendChild(valEl);
+        box.appendChild(lblEl);
+        statsRow.appendChild(box);
+      });
+
+      overviewEl.appendChild(statsRow);
+      overviewEl.appendChild(buildRatingChartCard(contestHistoryList));
+    }
+
+    const searchInput = document.getElementById('cf-contest-search');
+    const filterSelect = document.getElementById('cf-contest-filter');
+    const sortSelect = document.getElementById('cf-contest-sort');
+
+    const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+    const filterKey = filterSelect ? filterSelect.value : 'all';
+    const sortOrder = sortSelect ? sortSelect.value : 'recent';
+    const filterFn = CONTEST_FILTERS[filterKey] || CONTEST_FILTERS.all;
+
+    const filtered = contestHistoryList.filter(c => {
+      if (!filterFn(c)) return false;
+      if (!query) return true;
+      return (
+        c.contestName.toLowerCase().includes(query) ||
+        String(c.contestId).includes(query)
+      );
+    });
+
+    filtered.sort((a, b) => {
+      if (sortOrder === 'rank-asc') return a.rank - b.rank || b.updatedAt - a.updatedAt;
+      if (sortOrder === 'delta-desc') return b.delta - a.delta || b.updatedAt - a.updatedAt;
+      if (sortOrder === 'rating-desc') return b.newRating - a.newRating || b.updatedAt - a.updatedAt;
+      return b.updatedAt - a.updatedAt || b.index - a.index;
+    });
+
+    if (countEl) {
+      countEl.textContent = filtered.length === totalContests
+        ? `${filtered.length} contest${filtered.length === 1 ? '' : 's'}`
+        : `Showing ${filtered.length} of ${totalContests} contests`;
+    }
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = 'No contests match your filter.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(c => {
+      const row = document.createElement('div');
+      row.className = 'cf-contest-row';
+
+      const main = document.createElement('div');
+      main.className = 'cf-contest-main';
+
+      const titleLine = document.createElement('div');
+      titleLine.className = 'cf-contest-title-line';
+
+      const seqEl = document.createElement('span');
+      seqEl.className = 'cf-contest-seq';
+      seqEl.textContent = `#${c.index}`;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cf-contest-name';
+      nameEl.textContent = c.contestName;
+
+      titleLine.appendChild(seqEl);
+      titleLine.appendChild(nameEl);
+      main.appendChild(titleLine);
+
+      const dateEl = document.createElement('div');
+      dateEl.className = 'cf-contest-date';
+      const dateStr = formatSolvedDate(c.updatedAt);
+      dateEl.textContent = dateStr ? `${dateStr} · Round ${c.contestId}` : `Round ${c.contestId}`;
+      main.appendChild(dateEl);
+
+      const right = document.createElement('div');
+      right.className = 'cf-contest-right';
+
+      const rankPill = document.createElement('span');
+      rankPill.className = 'cf-contest-rank-pill';
+      rankPill.textContent = `Rank #${c.rank}`;
+
+      const deltaPill = document.createElement('span');
+      const deltaClass = c.delta > 0 ? 'pos' : c.delta < 0 ? 'neg' : 'flat';
+      deltaPill.className = `cf-contest-delta ${deltaClass}`;
+      deltaPill.textContent = c.delta > 0 ? `+${c.delta}` : String(c.delta);
+
+      const ratingPill = document.createElement('span');
+      ratingPill.className = `cf-contest-rating-flow ${getCodeforcesRankClass(c.newRating)}`;
+      const oldSpan = document.createElement('span');
+      oldSpan.className = 'cf-contest-old-rating';
+      oldSpan.textContent = String(c.oldRating);
+      const arrowSpan = document.createElement('span');
+      arrowSpan.textContent = '→';
+      const newSpan = document.createElement('span');
+      newSpan.textContent = String(c.newRating);
+      ratingPill.appendChild(oldSpan);
+      ratingPill.appendChild(arrowSpan);
+      ratingPill.appendChild(newSpan);
+
+      right.appendChild(rankPill);
+      right.appendChild(deltaPill);
+      right.appendChild(ratingPill);
+
+      row.appendChild(main);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+  }
+
   /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
@@ -519,6 +836,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function syncCodeforcesLive() {
     const handle = CF_HANDLE;
     cfStatusSyncState = 'loading';
+    cfRatingSyncState = 'loading';
 
     try {
       const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
@@ -587,14 +905,38 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // 2. User Rating History (Contests Participated)
+      let ratingOk = false;
       if (ratingRes.status === 'fulfilled' && ratingRes.value.ok) {
         const ratingData = await ratingRes.value.json();
         if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
+          ratingOk = true;
+          contestHistoryList = ratingData.result
+            .slice()
+            .sort((a, b) => (a.ratingUpdateTimeSeconds || 0) - (b.ratingUpdateTimeSeconds || 0))
+            .map((item, idx) => {
+              const oldR = Number(item.oldRating) || 0;
+              const newR = Number(item.newRating) || 0;
+              return {
+                index: idx + 1,
+                contestId: Number(item.contestId) || 0,
+                contestName: item.contestName || 'Codeforces Contest',
+                rank: Number(item.rank) || 0,
+                oldRating: oldR,
+                newRating: newR,
+                delta: newR - oldR,
+                updatedAt: Number(item.ratingUpdateTimeSeconds) || 0
+              };
+            });
+          cfRatingSyncState = 'loaded';
+
           const contestsEl = document.getElementById('cf-stat-contests');
           if (contestsEl) {
-            contestsEl.textContent = ratingData.result.length;
+            contestsEl.textContent = contestHistoryList.length;
           }
         }
+      }
+      if (!ratingOk) {
+        cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
       }
 
       // 3. User Submissions (Status)
@@ -687,12 +1029,17 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (e) {
       cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
+      cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
       console.log('CF live sync notice:', e);
     }
 
-    const modalEl = document.getElementById('cf-problems-modal');
-    if (modalEl && modalEl.getAttribute('hidden') === null) {
+    const problemsModalEl = document.getElementById('cf-problems-modal');
+    if (problemsModalEl && problemsModalEl.getAttribute('hidden') === null) {
       renderSolvedProblemsList();
+    }
+    const contestsModalEl = document.getElementById('cf-contests-modal');
+    if (contestsModalEl && contestsModalEl.getAttribute('hidden') === null) {
+      renderContestsModal();
     }
   }
 
@@ -752,59 +1099,87 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  const solvedTriggerBtn = document.getElementById('cf-solved-trigger');
-  const problemsModal = document.getElementById('cf-problems-modal');
-  const problemsCloseBtn = document.getElementById('cf-problems-close');
+  const activeModals = [];
+
+  function openModalDialog(modalEl, triggerEl, focusEl, getSyncState, renderFn) {
+    if (!modalEl) return;
+    modalEl.removeAttribute('hidden');
+    if (document.body && document.body.style) {
+      document.body.style.overflow = 'hidden';
+    }
+    if (!activeModals.some(m => m.modalEl === modalEl)) {
+      activeModals.push({ modalEl, triggerEl });
+    }
+    const syncState = getSyncState();
+    if (syncState === 'idle' || syncState === 'error') {
+      syncCodeforcesLive();
+    }
+    renderFn();
+    if (focusEl && typeof focusEl.focus === 'function') {
+      focusEl.focus();
+    }
+  }
+
+  function closeModalDialog(modalEl) {
+    if (!modalEl || modalEl.getAttribute('hidden') !== null) return;
+    modalEl.setAttribute('hidden', '');
+    const idx = activeModals.findIndex(m => m.modalEl === modalEl);
+    const entry = idx >= 0 ? activeModals.splice(idx, 1)[0] : null;
+    if (activeModals.length === 0 && document.body && document.body.style) {
+      document.body.style.overflow = '';
+    }
+    if (entry && entry.triggerEl && typeof entry.triggerEl.focus === 'function') {
+      entry.triggerEl.focus();
+    }
+  }
+
+  function bindModalDialog({ triggerEl, modalEl, closeEl, focusEl, getSyncState, renderFn }) {
+    if (triggerEl && modalEl) {
+      triggerEl.addEventListener('click', () => {
+        openModalDialog(modalEl, triggerEl, focusEl, getSyncState, renderFn);
+      });
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) {
+          closeModalDialog(modalEl);
+        }
+      });
+    }
+    if (closeEl && modalEl) {
+      closeEl.addEventListener('click', () => closeModalDialog(modalEl));
+    }
+  }
+
   const problemSearchInput = document.getElementById('cf-problem-search');
   const problemRatingFilter = document.getElementById('cf-problem-rating-filter');
   const problemSortSelect = document.getElementById('cf-problem-sort');
 
-  function openSolvedProblemsModal() {
-    if (!problemsModal) return;
-    problemsModal.removeAttribute('hidden');
-    if (document.body && document.body.style) {
-      document.body.style.overflow = 'hidden';
-    }
-    if (cfStatusSyncState === 'idle' || cfStatusSyncState === 'error') {
-      syncCodeforcesLive();
-    }
-    renderSolvedProblemsList();
-    if (problemSearchInput && typeof problemSearchInput.focus === 'function') {
-      problemSearchInput.focus();
-    }
-  }
+  bindModalDialog({
+    triggerEl: document.getElementById('cf-solved-trigger'),
+    modalEl: document.getElementById('cf-problems-modal'),
+    closeEl: document.getElementById('cf-problems-close'),
+    focusEl: problemSearchInput,
+    getSyncState: () => cfStatusSyncState,
+    renderFn: renderSolvedProblemsList
+  });
+  if (problemSearchInput) problemSearchInput.addEventListener('input', renderSolvedProblemsList);
+  if (problemRatingFilter) problemRatingFilter.addEventListener('change', renderSolvedProblemsList);
+  if (problemSortSelect) problemSortSelect.addEventListener('change', renderSolvedProblemsList);
 
-  function closeSolvedProblemsModal() {
-    if (!problemsModal || problemsModal.getAttribute('hidden') !== null) return;
-    problemsModal.setAttribute('hidden', '');
-    if (document.body && document.body.style) {
-      document.body.style.overflow = '';
-    }
-    if (solvedTriggerBtn && typeof solvedTriggerBtn.focus === 'function') {
-      solvedTriggerBtn.focus();
-    }
-  }
+  const contestSearchInput = document.getElementById('cf-contest-search');
+  const contestFilterSelect = document.getElementById('cf-contest-filter');
+  const contestSortSelect = document.getElementById('cf-contest-sort');
 
-  if (solvedTriggerBtn && problemsModal) {
-    solvedTriggerBtn.addEventListener('click', openSolvedProblemsModal);
-    problemsModal.addEventListener('click', (e) => {
-      if (e.target === problemsModal) {
-        closeSolvedProblemsModal();
-      }
-    });
-  }
-  if (problemsCloseBtn) {
-    problemsCloseBtn.addEventListener('click', closeSolvedProblemsModal);
-  }
-  if (problemSearchInput) {
-    problemSearchInput.addEventListener('input', renderSolvedProblemsList);
-  }
-  if (problemRatingFilter) {
-    problemRatingFilter.addEventListener('change', renderSolvedProblemsList);
-  }
-  if (problemSortSelect) {
-    problemSortSelect.addEventListener('change', renderSolvedProblemsList);
-  }
+  bindModalDialog({
+    triggerEl: document.getElementById('cf-contests-trigger'),
+    modalEl: document.getElementById('cf-contests-modal'),
+    closeEl: document.getElementById('cf-contests-close'),
+    focusEl: contestSearchInput,
+    getSyncState: () => cfRatingSyncState,
+    renderFn: renderContestsModal
+  });
+  if (contestSearchInput) contestSearchInput.addEventListener('input', renderContestsModal);
+  if (contestFilterSelect) contestFilterSelect.addEventListener('change', renderContestsModal);
+  if (contestSortSelect) contestSortSelect.addEventListener('change', renderContestsModal);
 
   // Trigger live sync in background
   syncCodeforcesLive();
@@ -824,8 +1199,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (problemsModal && problemsModal.getAttribute('hidden') === null) {
-        closeSolvedProblemsModal();
+      if (activeModals.length > 0) {
+        closeModalDialog(activeModals[activeModals.length - 1].modalEl);
       } else {
         closeMobileMenu();
       }
