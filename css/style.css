@@ -209,6 +209,8 @@ strong {
 }
 
 .nav-logo {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
@@ -234,6 +236,12 @@ strong {
   outline: none !important;
   box-shadow: none !important;
   color: #0f172a;
+}
+
+.nav-logo:focus-visible {
+  outline: 2px solid #0284c7 !important;
+  outline-offset: 4px;
+  border-radius: var(--radius-sm) !important;
 }
 
 .logo-img {
@@ -326,6 +334,8 @@ strong {
 
 .nav-toggle {
   display: none;
+  position: relative;
+  z-index: 2;
   background: #ffffff;
   border: 1px solid #cbd5e1;
   color: #0f172a;
@@ -481,6 +491,8 @@ strong {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid #dcfce7;
@@ -497,7 +509,9 @@ strong {
   height: 8px;
   background-color: #16a34a;
   border-radius: 50%;
+  flex-shrink: 0;
   box-shadow: 0 0 8px rgba(22, 163, 74, 0.6);
+  animation: pulse 2s infinite;
 }
 
 .now-badge {
@@ -599,6 +613,7 @@ strong {
 
 .explore-info {
   flex-grow: 1;
+  min-width: 0;
 }
 
 .explore-info h3 {
@@ -908,6 +923,7 @@ strong {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
   padding: 0.35rem;
@@ -1164,18 +1180,10 @@ strong {
   color: #475569;
 }
 
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: #10b981;
-  animation: pulse 2s infinite;
-}
-
 @keyframes pulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
 }
 
 .cf-rank-badge {
@@ -1316,7 +1324,7 @@ strong {
 
 .cf-metric-number {
   display: block;
-  font-size: 1.85rem;
+  font-size: clamp(1.35rem, 4vw, 1.85rem);
   font-weight: 800;
   color: #0284c7;
   font-family: var(--font-mono);
@@ -1427,6 +1435,7 @@ strong {
 }
 
 .heat-cell:hover {
+  position: relative;
   transform: scale(1.35);
   outline: 2px solid #0f172a;
   z-index: 10;
@@ -2563,11 +2572,15 @@ strong {
     top: var(--nav-height);
     left: 0;
     width: 100%;
+    max-height: calc(100vh - var(--nav-height));
+    overflow-y: auto;
+    z-index: 1;
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     padding: 1.5rem;
     transform: translateY(-120%);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
     transition: all var(--transition-normal);
@@ -2576,6 +2589,7 @@ strong {
   .nav-menu.open {
     transform: translateY(0);
     opacity: 1;
+    visibility: visible;
     pointer-events: all;
   }
 
@@ -2664,6 +2678,15 @@ strong {
 }
 
 @media (max-width: 680px) {
+  .now-box,
+  .cf-profile-card,
+  .heatmap-card,
+  .cf-detail-card,
+  .lc-profile-card,
+  .kg-profile-card {
+    padding: 1.35rem;
+  }
+
   .hero-cta-group {
     flex-direction: column;
     align-items: stretch;
@@ -2682,6 +2705,20 @@ strong {
     padding: 0.8rem 1.15rem;
     font-size: 0.94rem;
     word-break: break-word;
+  }
+}
+
+@media (max-width: 520px) {
+  .platform-segmented-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    width: 100%;
+  }
+
+  .seg-btn {
+    padding: 0.42rem 0.82rem;
+    font-size: 0.82rem;
   }
 }
 
@@ -2722,6 +2759,7 @@ strong {
   width: 100%;
   max-width: 820px;
   max-height: 86vh;
+  max-height: 86dvh;
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
   border-radius: var(--radius-lg);
@@ -2816,6 +2854,8 @@ strong {
 }
 
 .cf-modal-controls select {
+  width: 100%;
+  min-width: 0;
   padding: 0.55rem 0.8rem;
   border: 1.5px solid #cbd5e1;
   border-radius: var(--radius-sm);
@@ -3056,7 +3096,9 @@ strong {
 
 .cf-rating-chart-svg {
   width: 100%;
-  height: 126px;
+  height: auto;
+  aspect-ratio: 640 / 126;
+  max-height: 140px;
   display: block;
   overflow: visible;
 }
@@ -3211,5 +3253,17 @@ strong {
     align-items: center;
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tab-panel.slide-in-right,
+  .tab-panel.slide-in-left,
+  .pulse-dot {
+    animation: none !important;
   }
 }

@@ -21,29 +21,85 @@ document.addEventListener('DOMContentLoaded', () => {
   const allTabTriggers = document.querySelectorAll('.tab-trigger');
   const navToggle = document.getElementById('nav-toggle');
   const navMenu = document.getElementById('nav-menu');
+  const headerEl = document.getElementById('navbar');
+  const activeModals = [];
 
   let currentTabId = 'tab-home';
+
+  function closeModalDialog(modalEl, restoreFocus = true) {
+    if (!modalEl || modalEl.getAttribute('hidden') !== null) return;
+    modalEl.setAttribute('hidden', '');
+    const idx = activeModals.findIndex(m => m.modalEl === modalEl);
+    const entry = idx >= 0 ? activeModals.splice(idx, 1)[0] : null;
+    if (activeModals.length === 0 && document.body && document.body.style) {
+      document.body.style.overflow = '';
+    }
+    if (restoreFocus && entry && entry.triggerEl && typeof entry.triggerEl.focus === 'function') {
+      entry.triggerEl.focus();
+    }
+  }
+
+  function closeAllModals(restoreFocus = false) {
+    while (activeModals.length > 0) {
+      closeModalDialog(activeModals[activeModals.length - 1].modalEl, restoreFocus);
+    }
+  }
+
+  function setNavToggleIcon(isOpen) {
+    if (!navToggle) return;
+    const icon = document.createElement('i');
+    icon.className = isOpen ? 'fa-solid fa-xmark' : 'fa-solid fa-bars';
+    icon.setAttribute('aria-hidden', 'true');
+    navToggle.replaceChildren(icon);
+  }
 
   function closeMobileMenu() {
     if (navMenu && navMenu.classList.contains('open')) {
       navMenu.classList.remove('open');
       if (navToggle) {
         navToggle.setAttribute('aria-expanded', 'false');
-        navToggle.innerHTML = '<i class="fa-solid fa-bars"></i>';
+        setNavToggleIcon(false);
       }
     }
+  }
+
+  function syncActiveTabControls(activePanelId) {
+    const isCPTab = ['tab-codeforces', 'tab-leetcode', 'tab-kaggle', 'tab-cp'].includes(activePanelId);
+
+    navLinks.forEach(link => {
+      const linkTab = link.getAttribute('data-tab');
+      const isActive = linkTab === activePanelId || (isCPTab && (link.classList.contains('nav-link-cp') || linkTab === 'tab-cp' || linkTab === 'tab-codeforces'));
+      link.classList.toggle('active', isActive);
+      if (isActive) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+
+    const segmentedButtons = document.querySelectorAll('.seg-btn');
+    segmentedButtons.forEach(btn => {
+      const isActive = btn.getAttribute('data-tab') === activePanelId;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
   }
 
   /**
    * Switch to target tab with smooth directional slide animation (left or right)
    */
-  function switchToTab(targetTabId, updateHash = true, animate = true) {
+  function switchToTab(targetTabId, updateHash = true, animate = true, scrollOnSameTab = true) {
     const targetPanel = document.getElementById(targetTabId) || document.getElementById('tab-home');
     if (!targetPanel) return;
 
+    closeAllModals(false);
+
     const alreadyActive = targetPanel.id === currentTabId && targetPanel.classList.contains('active');
     if (alreadyActive) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      syncActiveTabControls(targetPanel.id);
+      if (scrollOnSameTab) {
+        window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
+      }
       closeMobileMenu();
       return;
     }
@@ -72,24 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
     currentTabId = targetPanel.id;
 
     // 3. Highlight current nav button & segmented buttons
-    const isCPTab = ['tab-codeforces', 'tab-leetcode', 'tab-kaggle', 'tab-cp'].includes(targetPanel.id);
-
-    navLinks.forEach(link => {
-      link.classList.remove('active');
-      const linkTab = link.getAttribute('data-tab');
-      if (linkTab === targetPanel.id || (isCPTab && (link.classList.contains('nav-link-cp') || linkTab === 'tab-cp' || linkTab === 'tab-codeforces'))) {
-        link.classList.add('active');
-      }
-    });
-
-    const segmentedButtons = document.querySelectorAll('.seg-btn');
-    segmentedButtons.forEach(btn => {
-      if (btn.getAttribute('data-tab') === targetPanel.id) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
-    });
+    syncActiveTabControls(targetPanel.id);
 
     // 4. Scroll page smoothly to top (instant on initial non-animated load)
     window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
@@ -116,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const targetTab = trigger.getAttribute('data-tab');
       if (targetTab) {
-        switchToTab(targetTab);
+        switchToTab(targetTab, true, true, true);
       }
     });
   });
@@ -126,16 +165,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const hash = window.location.hash.replace('#', '').trim().toLowerCase();
     if (hash) {
       if (hash === 'cp') {
-        switchToTab('tab-codeforces', false, animate);
+        switchToTab('tab-codeforces', false, animate, false);
         return;
       }
       const targetId = 'tab-' + hash;
-      if (document.getElementById(targetId)) {
-        switchToTab(targetId, false, animate);
+      const candidate = document.getElementById(targetId);
+      if (candidate && candidate.classList.contains('tab-panel')) {
+        switchToTab(targetId, false, animate, false);
         return;
       }
     }
-    switchToTab('tab-home', false, animate);
+    switchToTab('tab-home', false, animate, false);
   }
 
   window.addEventListener('hashchange', () => handleHash(true));
@@ -156,7 +196,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const heatmapContainer = document.getElementById('cf-heatmap');
     if (!heatmapContainer) return;
 
-    heatmapContainer.innerHTML = '';
+    heatmapContainer.replaceChildren();
 
     const today = new Date();
     const totalWeeks = 52;
@@ -243,13 +283,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const listContainer = document.getElementById('cf-lang-list');
     if (!barContainer || !listContainer || totalSubmissions <= 0) return;
 
-    const grouped = {};
+    const grouped = Object.create(null);
     Object.entries(langMap).forEach(([rawLang, count]) => {
+      const numericCount = Number(count);
+      if (!Number.isFinite(numericCount) || numericCount <= 0) return;
       const cat = categorizeLanguage(rawLang);
       if (!grouped[cat.key]) {
         grouped[cat.key] = { key: cat.key, label: cat.label, count: 0 };
       }
-      grouped[cat.key].count += count;
+      grouped[cat.key].count += numericCount;
     });
 
     const entries = Object.values(grouped)
@@ -258,8 +300,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (entries.length === 0) return;
 
-    barContainer.innerHTML = '';
-    listContainer.innerHTML = '';
+    barContainer.replaceChildren();
+    listContainer.replaceChildren();
 
     entries.forEach(item => {
       const pct = ((item.count / totalSubmissions) * 100).toFixed(1);
@@ -326,30 +368,85 @@ document.addEventListener('DOMContentLoaded', () => {
   // Private group/mashup solves omitted from Codeforces' public user.status API (503 profile - 499 public)
   const CF_PRIVATE_SOLVED_OFFSET = 4;
 
+  function sanitizeCodeforcesAvatarUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return null;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return null;
+    let candidate = trimmed;
+    if (candidate.startsWith('//')) {
+      candidate = `https:${candidate}`;
+    } else if (candidate.startsWith('http://')) {
+      candidate = `https://${candidate.slice(7)}`;
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== 'https:') return null;
+      const host = parsed.hostname.toLowerCase();
+      const allowedHost =
+        host === 'codeforces.org' ||
+        host.endsWith('.codeforces.org') ||
+        host === 'codeforces.com' ||
+        host.endsWith('.codeforces.com');
+      return allowedHost ? parsed.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function bindAvatarFallback(img) {
+    if (!img) return;
+    const fallback = img.nextElementSibling;
+    const showFallback = () => {
+      img.style.display = 'none';
+      if (fallback) fallback.style.display = 'flex';
+    };
+    const showImage = () => {
+      img.style.display = 'block';
+      if (fallback) fallback.style.display = 'none';
+    };
+    img.addEventListener('error', showFallback);
+    img.addEventListener('load', showImage);
+    if (img.complete) {
+      if (img.naturalWidth === 0) {
+        showFallback();
+      } else {
+        showImage();
+      }
+    }
+  }
+
+  document.querySelectorAll('.cf-avatar-img').forEach(bindAvatarFallback);
+
   let solvedProblemsList = [];
   let contestHistoryList = [];
   let cfStatusSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
   let cfRatingSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
+  let cfInfoLoaded = false;
+  let cfSyncInFlight = null;
 
   function getCodeforcesProblemCode(problem) {
     if (!problem) return '';
     const cid = Number(problem.contestId);
-    const idx = problem.index || '';
-    if (Number.isFinite(cid)) {
+    const idx = typeof problem.index === 'string' ? problem.index.trim() : '';
+    if (Number.isInteger(cid) && cid > 0) {
       return cid >= 100000 ? `Gym ${cid}${idx}` : `${cid}${idx}`;
     }
-    return `${problem.problemsetName || 'CF'} ${idx}`.trim();
+    const prefix = typeof problem.problemsetName === 'string' && problem.problemsetName.trim()
+      ? problem.problemsetName.trim()
+      : 'CF';
+    return `${prefix} ${idx}`.trim();
   }
 
   function getCodeforcesProblemUrl(problem) {
     if (!problem) return 'https://codeforces.com/problemset';
-    if (problem.problemsetName === 'acmsguru' && problem.index) {
-      return `https://codeforces.com/problemsets/acmsguru/problem/99999/${encodeURIComponent(problem.index)}`;
+    const idx = typeof problem.index === 'string' ? problem.index.trim() : '';
+    if (problem.problemsetName === 'acmsguru' && idx) {
+      return `https://codeforces.com/problemsets/acmsguru/problem/99999/${encodeURIComponent(idx)}`;
     }
     const cid = Number(problem.contestId);
-    if (Number.isFinite(cid) && problem.index) {
+    if (Number.isInteger(cid) && cid > 0 && idx) {
       const section = cid >= 100000 ? 'gym' : 'contest';
-      return `https://codeforces.com/${section}/${cid}/problem/${encodeURIComponent(problem.index)}`;
+      return `https://codeforces.com/${section}/${cid}/problem/${encodeURIComponent(idx)}`;
     }
     return 'https://codeforces.com/problemset';
   }
@@ -373,7 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  function renderApiModalState({ syncState, hasData, listEl, countEl, loadingText, countLoadingText, emptyNoun }) {
+  function renderApiModalState({ syncState, hasData, listEl, countEl, loadingText, countLoadingText, emptyNoun, onRetry }) {
     if (syncState === 'loading' && !hasData) {
       if (countEl) countEl.textContent = countLoadingText;
       const empty = document.createElement('div');
@@ -394,7 +491,7 @@ document.addEventListener('DOMContentLoaded', () => {
       retryBtn.className = 'cf-retry-btn';
       retryBtn.textContent = 'Try Again';
       retryBtn.addEventListener('click', () => {
-        syncCodeforcesLive();
+        if (typeof onRetry === 'function') onRetry();
       });
       empty.appendChild(msg);
       empty.appendChild(retryBtn);
@@ -411,7 +508,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtitleEl = document.getElementById('cf-problems-subtitle');
     if (!listEl) return;
 
-    listEl.innerHTML = '';
+    listEl.replaceChildren();
 
     if (renderApiModalState({
       syncState: cfStatusSyncState,
@@ -420,7 +517,13 @@ document.addEventListener('DOMContentLoaded', () => {
       countEl,
       loadingText: 'Loading your solved problems from Codeforces...',
       countLoadingText: 'Fetching solved problems...',
-      emptyNoun: 'problems'
+      emptyNoun: 'problems',
+      onRetry: () => {
+        syncCodeforcesLive();
+        renderSolvedProblemsList();
+        const searchEl = document.getElementById('cf-problem-search');
+        if (searchEl) searchEl.focus();
+      }
     })) {
       return;
     }
@@ -547,12 +650,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildRatingChartCard(contestsChronological) {
+    if (!Array.isArray(contestsChronological) || contestsChronological.length === 0) {
+      return null;
+    }
     const card = document.createElement('div');
     card.className = 'cf-chart-card';
 
-    const ratings = contestsChronological.map(c => c.newRating);
-    const minVal = Math.min(...ratings);
-    const maxVal = Math.max(...ratings);
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    for (const c of contestsChronological) {
+      if (c.newRating < minVal) minVal = c.newRating;
+      if (c.newRating > maxVal) maxVal = c.newRating;
+    }
     const yMin = Math.floor((minVal - 60) / 100) * 100;
     const yMax = Math.ceil((maxVal + 60) / 100) * 100;
     const spanY = Math.max(100, yMax - yMin);
@@ -663,8 +772,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const subtitleEl = document.getElementById('cf-contests-subtitle');
     if (!listEl) return;
 
-    if (overviewEl) overviewEl.innerHTML = '';
-    listEl.innerHTML = '';
+    if (overviewEl) overviewEl.replaceChildren();
+    listEl.replaceChildren();
 
     if (renderApiModalState({
       syncState: cfRatingSyncState,
@@ -673,7 +782,13 @@ document.addEventListener('DOMContentLoaded', () => {
       countEl,
       loadingText: 'Loading your contest history from Codeforces...',
       countLoadingText: 'Fetching contest history...',
-      emptyNoun: 'contests'
+      emptyNoun: 'contests',
+      onRetry: () => {
+        syncCodeforcesLive();
+        renderContestsModal();
+        const searchEl = document.getElementById('cf-contest-search');
+        if (searchEl) searchEl.focus();
+      }
     })) {
       return;
     }
@@ -688,9 +803,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const totalContests = contestHistoryList.length;
-    const bestRank = Math.min(...contestHistoryList.map(c => c.rank));
-    const bestDelta = Math.max(...contestHistoryList.map(c => c.delta));
-    const peakRating = Math.max(...contestHistoryList.map(c => c.newRating));
+    let bestRank = Infinity;
+    let bestDelta = -Infinity;
+    let peakRating = -Infinity;
+    for (const c of contestHistoryList) {
+      if (c.rank < bestRank) bestRank = c.rank;
+      if (c.delta > bestDelta) bestDelta = c.delta;
+      if (c.newRating > peakRating) peakRating = c.newRating;
+    }
 
     if (subtitleEl) {
       subtitleEl.textContent = `${totalContests} rated contests · Best rank #${bestRank} · Peak rating ${peakRating}`;
@@ -724,7 +844,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       overviewEl.appendChild(statsRow);
-      overviewEl.appendChild(buildRatingChartCard(contestHistoryList));
+      const chartCard = buildRatingChartCard(contestHistoryList);
+      if (chartCard) overviewEl.appendChild(chartCard);
     }
 
     const searchInput = document.getElementById('cf-contest-search');
@@ -830,217 +951,282 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
+   * Fetch JSON with a request timeout so hung connections cannot wedge loading state
+   */
+  async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      return await resp.json();
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
+    }
+  }
+
+  function setStrongPrefixText(el, boldText, suffixText) {
+    if (!el) return;
+    const strong = document.createElement('strong');
+    strong.textContent = boldText;
+    el.replaceChildren(strong, document.createTextNode(suffixText));
+  }
+
+  /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
    */
-  async function syncCodeforcesLive() {
-    const handle = CF_HANDLE;
-    cfStatusSyncState = 'loading';
-    cfRatingSyncState = 'loading';
+  function syncCodeforcesLive({ force = false } = {}) {
+    if (cfSyncInFlight) return cfSyncInFlight;
 
-    try {
-      const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
-        fetch(`https://codeforces.com/api/user.info?handles=${handle}`),
-        fetch(`https://codeforces.com/api/user.rating?handle=${handle}`),
-        fetch(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`)
-      ]);
+    const handle = encodeURIComponent(CF_HANDLE);
+    const needInfo = force || !cfInfoLoaded;
+    const needRating = force || cfRatingSyncState !== 'loaded';
+    const needStatus = force || cfStatusSyncState !== 'loaded';
 
-      // 1. User Info
-      if (infoRes.status === 'fulfilled' && infoRes.value.ok) {
-        const infoData = await infoRes.value.json();
-        if (infoData.status === 'OK' && infoData.result && infoData.result.length > 0) {
-          const u = infoData.result[0];
+    if (!needInfo && !needRating && !needStatus) {
+      return Promise.resolve();
+    }
 
-          // Avatar
-          const avatarImg = document.getElementById('cf-avatar-img');
-          if (avatarImg && u.avatar) {
-            const fallback = avatarImg.nextElementSibling;
-            avatarImg.onload = () => {
-              avatarImg.style.display = 'block';
-              if (fallback) fallback.style.display = 'none';
-            };
-            avatarImg.src = u.avatar.startsWith('//') ? `https:${u.avatar}` : u.avatar;
-          }
+    if (needRating && contestHistoryList.length === 0) {
+      cfRatingSyncState = 'loading';
+    }
+    if (needStatus && solvedProblemsList.length === 0) {
+      cfStatusSyncState = 'loading';
+    }
 
-          // Rating & official CF color tier per rating box
-          const maxRatingEl = document.getElementById('cf-max-rating');
-          const maxRatingBox = document.getElementById('cf-max-rating-box');
-          if (maxRatingEl && u.maxRating !== undefined) {
-            maxRatingEl.textContent = u.maxRating;
-            if (maxRatingBox) {
-              maxRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(u.maxRating)}`;
+    cfSyncInFlight = (async () => {
+      try {
+        const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
+          needInfo ? fetchJsonWithTimeout(`https://codeforces.com/api/user.info?handles=${handle}`) : Promise.resolve(null),
+          needRating ? fetchJsonWithTimeout(`https://codeforces.com/api/user.rating?handle=${handle}`) : Promise.resolve(null),
+          needStatus ? fetchJsonWithTimeout(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`) : Promise.resolve(null)
+        ]);
+
+        // 1. User Info
+        if (needInfo && infoRes.status === 'fulfilled' && infoRes.value) {
+          const infoData = infoRes.value;
+          if (infoData.status === 'OK' && Array.isArray(infoData.result) && infoData.result.length > 0) {
+            const u = infoData.result[0];
+            cfInfoLoaded = true;
+
+            // Avatar (strict HTTPS Codeforces domain check)
+            const avatarImg = document.getElementById('cf-avatar-img');
+            const safeAvatarUrl = sanitizeCodeforcesAvatarUrl(u.avatar);
+            if (avatarImg && safeAvatarUrl && avatarImg.src !== safeAvatarUrl) {
+              avatarImg.src = safeAvatarUrl;
             }
-          }
 
-          const currRatingEl = document.getElementById('cf-current-rating');
-          const currRatingBox = document.getElementById('cf-current-rating-box');
-          if (currRatingEl && u.rating !== undefined) {
-            currRatingEl.textContent = u.rating;
-            if (currRatingBox) {
-              currRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(u.rating)}`;
-            }
-          }
-
-          // Rank
-          const rankTitleEl = document.getElementById('cf-rank-title');
-          const rankBadgeEl = document.getElementById('cf-rank-badge');
-          if (rankTitleEl && u.rank) {
-            const formattedRank = u.rank.replace(/\b\w/g, c => c.toUpperCase());
-            rankTitleEl.textContent = formattedRank;
-            if (rankBadgeEl) {
-              rankBadgeEl.className = `cf-rank-badge rank-${u.rank.toLowerCase().replace(/\s+/g, '-')}`;
-            }
-          }
-
-          // Org
-          const orgEl = document.getElementById('cf-org-badge');
-          if (orgEl && u.organization) {
-            const orgText = u.organization.toUpperCase().includes('GSTU')
-              ? u.organization
-              : `${u.organization} / GSTU`;
-            orgEl.innerHTML = '<i class="fa-solid fa-building-columns"></i> ';
-            orgEl.appendChild(document.createTextNode(orgText));
-          }
-        }
-      }
-
-      // 2. User Rating History (Contests Participated)
-      let ratingOk = false;
-      if (ratingRes.status === 'fulfilled' && ratingRes.value.ok) {
-        const ratingData = await ratingRes.value.json();
-        if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
-          ratingOk = true;
-          contestHistoryList = ratingData.result
-            .slice()
-            .sort((a, b) => (a.ratingUpdateTimeSeconds || 0) - (b.ratingUpdateTimeSeconds || 0))
-            .map((item, idx) => {
-              const oldR = Number(item.oldRating) || 0;
-              const newR = Number(item.newRating) || 0;
-              return {
-                index: idx + 1,
-                contestId: Number(item.contestId) || 0,
-                contestName: item.contestName || 'Codeforces Contest',
-                rank: Number(item.rank) || 0,
-                oldRating: oldR,
-                newRating: newR,
-                delta: newR - oldR,
-                updatedAt: Number(item.ratingUpdateTimeSeconds) || 0
-              };
-            });
-          cfRatingSyncState = 'loaded';
-
-          const contestsEl = document.getElementById('cf-stat-contests');
-          if (contestsEl) {
-            contestsEl.textContent = contestHistoryList.length;
-          }
-        }
-      }
-      if (!ratingOk) {
-        cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
-      }
-
-      // 3. User Submissions (Status)
-      let statusOk = false;
-      if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
-        const statusData = await statusRes.value.json();
-        if (statusData.status === 'OK' && statusData.result) {
-          statusOk = true;
-          const submissions = statusData.result;
-          const liveDateMap = {};
-          const solvedMap = new Map();
-          const langMap = {};
-
-          submissions.forEach(sub => {
-            const ts = sub.creationTimeSeconds;
-            const d = new Date(ts * 1000);
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const dayNum = String(d.getDate()).padStart(2, '0');
-            const dKey = `${y}-${m}-${dayNum}`;
-
-            liveDateMap[dKey] = (liveDateMap[dKey] || 0) + 1;
-
-            const lang = sub.programmingLanguage || 'Other';
-            langMap[lang] = (langMap[lang] || 0) + 1;
-
-            if (sub.verdict === 'OK' && sub.problem) {
-              const probKey = sub.problem.contestId
-                ? `${sub.problem.contestId}_${sub.problem.index}`
-                : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name}_${sub.problem.index}`;
-
-              const existing = solvedMap.get(probKey);
-              if (!existing || ts > existing.solvedAt) {
-                solvedMap.set(probKey, {
-                  key: probKey,
-                  code: getCodeforcesProblemCode(sub.problem),
-                  name: sub.problem.name || 'Untitled Problem',
-                  contestId: Number(sub.problem.contestId) || 0,
-                  index: sub.problem.index || '',
-                  rating: typeof sub.problem.rating === 'number' ? sub.problem.rating : null,
-                  tags: Array.isArray(sub.problem.tags) ? sub.problem.tags : [],
-                  language: categorizeLanguage(lang).label,
-                  solvedAt: ts,
-                  url: getCodeforcesProblemUrl(sub.problem)
-                });
+            // Rating & official CF color tier per rating box
+            const maxRatingEl = document.getElementById('cf-max-rating');
+            const maxRatingBox = document.getElementById('cf-max-rating-box');
+            const maxRatingNum = Number(u.maxRating);
+            if (maxRatingEl && u.maxRating !== undefined && Number.isFinite(maxRatingNum)) {
+              maxRatingEl.textContent = String(maxRatingNum);
+              if (maxRatingBox) {
+                maxRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(maxRatingNum)}`;
               }
             }
-          });
 
-          solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
-          cfStatusSyncState = 'loaded';
+            const currRatingEl = document.getElementById('cf-current-rating');
+            const currRatingBox = document.getElementById('cf-current-rating-box');
+            const currRatingNum = Number(u.rating);
+            if (currRatingEl && u.rating !== undefined && Number.isFinite(currRatingNum)) {
+              currRatingEl.textContent = String(currRatingNum);
+              if (currRatingBox) {
+                currRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(currRatingNum)}`;
+              }
+            }
 
-          // Update Exact Solved Count (public API solves + private group offset)
-          const solvedEl = document.getElementById('cf-stat-solved');
-          if (solvedEl && solvedMap.size > 0) {
-            solvedEl.textContent = solvedMap.size + CF_PRIVATE_SOLVED_OFFSET;
+            // Rank
+            const rankTitleEl = document.getElementById('cf-rank-title');
+            const rankBadgeEl = document.getElementById('cf-rank-badge');
+            if (rankTitleEl && typeof u.rank === 'string' && u.rank.trim()) {
+              const cleanRank = u.rank.trim();
+              const formattedRank = cleanRank.replace(/\b\w/g, c => c.toUpperCase());
+              rankTitleEl.textContent = formattedRank;
+              if (rankBadgeEl) {
+                const rankSlug = cleanRank.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                rankBadgeEl.className = rankSlug ? `cf-rank-badge rank-${rankSlug}` : 'cf-rank-badge';
+              }
+            }
+
+            // Org
+            const orgEl = document.getElementById('cf-org-badge');
+            if (orgEl && typeof u.organization === 'string' && u.organization.trim()) {
+              const rawOrg = u.organization.trim();
+              const orgText = rawOrg.toUpperCase().includes('GSTU')
+                ? rawOrg
+                : `${rawOrg} / GSTU`;
+              const orgIcon = document.createElement('i');
+              orgIcon.className = 'fa-solid fa-building-columns';
+              orgIcon.setAttribute('aria-hidden', 'true');
+              orgEl.replaceChildren(orgIcon, document.createTextNode(` ${orgText}`));
+            }
           }
-
-          // Update Total Submissions
-          const subsEl = document.getElementById('cf-stat-submissions');
-          if (subsEl) {
-            subsEl.textContent = submissions.length;
-          }
-
-          // Update Active Days
-          const activeDaysCount = Object.keys(liveDateMap).length;
-          const streakEl = document.getElementById('cf-stat-streak');
-          if (streakEl) {
-            streakEl.textContent = `${activeDaysCount} Days`;
-          }
-
-          const footerSubsEl = document.getElementById('cf-footer-submissions');
-          if (footerSubsEl) {
-            footerSubsEl.innerHTML = `<strong>${submissions.length} total submissions</strong> across all problem sets`;
-          }
-
-          const footerDaysEl = document.getElementById('cf-footer-active-days');
-          if (footerDaysEl) {
-            footerDaysEl.innerHTML = `Active on <strong>${activeDaysCount} days</strong> overall`;
-          }
-
-          // Re-render Language Breakdown & Heatmap with freshly fetched live data
-          renderCodeforcesLanguages(langMap, submissions.length);
-          buildSubmissionHeatmap(liveDateMap);
         }
-      }
 
-      if (!statusOk) {
+        // 2. User Rating History (Contests Participated)
+        if (needRating) {
+          let ratingOk = false;
+          if (ratingRes.status === 'fulfilled' && ratingRes.value) {
+            const ratingData = ratingRes.value;
+            if (ratingData.status === 'OK' && Array.isArray(ratingData.result)) {
+              ratingOk = true;
+              contestHistoryList = ratingData.result
+                .slice()
+                .sort((a, b) => (Number(a.ratingUpdateTimeSeconds) || 0) - (Number(b.ratingUpdateTimeSeconds) || 0))
+                .map((item, idx) => {
+                  const oldR = Number(item.oldRating) || 0;
+                  const newR = Number(item.newRating) || 0;
+                  return {
+                    index: idx + 1,
+                    contestId: Number(item.contestId) || 0,
+                    contestName: typeof item.contestName === 'string' && item.contestName ? item.contestName : 'Codeforces Contest',
+                    rank: Number(item.rank) || 0,
+                    oldRating: oldR,
+                    newRating: newR,
+                    delta: newR - oldR,
+                    updatedAt: Number(item.ratingUpdateTimeSeconds) || 0
+                  };
+                });
+              cfRatingSyncState = 'loaded';
+
+              const contestsEl = document.getElementById('cf-stat-contests');
+              if (contestsEl) {
+                contestsEl.textContent = String(contestHistoryList.length);
+              }
+            }
+          }
+          if (!ratingOk) {
+            cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
+          }
+        }
+
+        // 3. User Submissions (Status)
+        if (needStatus) {
+          let statusOk = false;
+          if (statusRes.status === 'fulfilled' && statusRes.value) {
+            const statusData = statusRes.value;
+            if (statusData.status === 'OK' && Array.isArray(statusData.result)) {
+              statusOk = true;
+              const submissions = statusData.result;
+              const liveDateMap = Object.create(null);
+              const solvedMap = new Map();
+              const langMap = Object.create(null);
+
+              submissions.forEach(sub => {
+                if (!sub || typeof sub !== 'object') return;
+                const ts = Number(sub.creationTimeSeconds);
+                if (Number.isFinite(ts) && ts > 0) {
+                  const d = new Date(ts * 1000);
+                  const y = d.getFullYear();
+                  const m = String(d.getMonth() + 1).padStart(2, '0');
+                  const dayNum = String(d.getDate()).padStart(2, '0');
+                  const dKey = `${y}-${m}-${dayNum}`;
+                  liveDateMap[dKey] = (liveDateMap[dKey] || 0) + 1;
+                }
+
+                const lang = typeof sub.programmingLanguage === 'string' && sub.programmingLanguage
+                  ? sub.programmingLanguage
+                  : 'Other';
+                langMap[lang] = (langMap[lang] || 0) + 1;
+
+                if (sub.verdict === 'OK' && sub.problem && typeof sub.problem === 'object') {
+                  const cid = Number(sub.problem.contestId);
+                  const idx = typeof sub.problem.index === 'string' ? sub.problem.index : '';
+                  const probKey = Number.isInteger(cid) && cid > 0
+                    ? `${cid}_${idx}`
+                    : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name || ''}_${idx}`;
+
+                  const safeTs = Number.isFinite(ts) && ts > 0 ? ts : 0;
+                  const existing = solvedMap.get(probKey);
+                  if (!existing || safeTs > existing.solvedAt) {
+                    solvedMap.set(probKey, {
+                      key: probKey,
+                      code: getCodeforcesProblemCode(sub.problem),
+                      name: typeof sub.problem.name === 'string' && sub.problem.name ? sub.problem.name : 'Untitled Problem',
+                      contestId: Number.isInteger(cid) && cid > 0 ? cid : 0,
+                      index: idx,
+                      rating: typeof sub.problem.rating === 'number' && Number.isFinite(sub.problem.rating) ? sub.problem.rating : null,
+                      tags: Array.isArray(sub.problem.tags) ? sub.problem.tags.filter(t => typeof t === 'string') : [],
+                      language: categorizeLanguage(lang).label,
+                      solvedAt: safeTs,
+                      url: getCodeforcesProblemUrl(sub.problem)
+                    });
+                  }
+                }
+              });
+
+              solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
+              cfStatusSyncState = 'loaded';
+
+              // Update Exact Solved Count (public API solves + private group offset)
+              const solvedEl = document.getElementById('cf-stat-solved');
+              if (solvedEl && solvedMap.size > 0) {
+                solvedEl.textContent = String(solvedMap.size + CF_PRIVATE_SOLVED_OFFSET);
+              }
+
+              // Update Total Submissions
+              const subsEl = document.getElementById('cf-stat-submissions');
+              if (subsEl) {
+                subsEl.textContent = String(submissions.length);
+              }
+
+              // Update Active Days
+              const activeDaysCount = Object.keys(liveDateMap).length;
+              const streakEl = document.getElementById('cf-stat-streak');
+              if (streakEl) {
+                streakEl.textContent = `${activeDaysCount} Days`;
+              }
+
+              setStrongPrefixText(
+                document.getElementById('cf-footer-submissions'),
+                `${submissions.length} total submissions`,
+                ' across all problem sets'
+              );
+
+              const footerDaysEl = document.getElementById('cf-footer-active-days');
+              if (footerDaysEl) {
+                const daysStrong = document.createElement('strong');
+                daysStrong.textContent = `${activeDaysCount} days`;
+                footerDaysEl.replaceChildren(
+                  document.createTextNode('Active on '),
+                  daysStrong,
+                  document.createTextNode(' overall')
+                );
+              }
+
+              // Re-render Language Breakdown & Heatmap with freshly fetched live data
+              renderCodeforcesLanguages(langMap, submissions.length);
+              buildSubmissionHeatmap(liveDateMap);
+            }
+          }
+          if (!statusOk) {
+            cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
+          }
+        }
+      } catch (e) {
         cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
+        cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
+        console.log('CF live sync notice:', e);
+      } finally {
+        cfSyncInFlight = null;
       }
-    } catch (e) {
-      cfStatusSyncState = solvedProblemsList.length > 0 ? 'loaded' : 'error';
-      cfRatingSyncState = contestHistoryList.length > 0 ? 'loaded' : 'error';
-      console.log('CF live sync notice:', e);
-    }
 
-    const problemsModalEl = document.getElementById('cf-problems-modal');
-    if (problemsModalEl && problemsModalEl.getAttribute('hidden') === null) {
-      renderSolvedProblemsList();
-    }
-    const contestsModalEl = document.getElementById('cf-contests-modal');
-    if (contestsModalEl && contestsModalEl.getAttribute('hidden') === null) {
-      renderContestsModal();
-    }
+      const problemsModalEl = document.getElementById('cf-problems-modal');
+      if (problemsModalEl && problemsModalEl.getAttribute('hidden') === null) {
+        renderSolvedProblemsList();
+      }
+      const contestsModalEl = document.getElementById('cf-contests-modal');
+      if (contestsModalEl && contestsModalEl.getAttribute('hidden') === null) {
+        renderContestsModal();
+      }
+    })();
+
+    return cfSyncInFlight;
   }
 
   /**
@@ -1048,61 +1234,69 @@ document.addEventListener('DOMContentLoaded', () => {
    * Fetches real-time stats for handle RohitAdhikary via public CORS proxy
    */
   async function syncLeetCodeLive() {
-    const handle = 'RohitAdhikary';
+    const handle = encodeURIComponent('RohitAdhikary');
 
     try {
-      const resp = await fetch(`https://leetcode-api-faisalshohag.vercel.app/${handle}`);
-      if (!resp.ok) return;
+      const data = await fetchJsonWithTimeout(`https://leetcode-api-faisalshohag.vercel.app/${handle}`);
+      if (!data || typeof data !== 'object' || Array.isArray(data.errors) || data.status === 'error') return;
 
-      const data = await resp.json();
-      if (!data || typeof data.totalSolved !== 'number') return;
+      const totalSolved = Number(data.totalSolved);
+      const easySolved = Number(data.easySolved);
+      const mediumSolved = Number(data.mediumSolved);
+      const hardSolved = Number(data.hardSolved);
+      const totalEasy = Number(data.totalEasy);
+      const totalMedium = Number(data.totalMedium);
+      const totalHard = Number(data.totalHard);
+
+      const isValidTotal = Number.isInteger(totalSolved) && totalSolved >= 0;
+      const hasValidDataset = totalSolved > 0 || (Number.isFinite(totalEasy) && totalEasy > 0);
+      if (!isValidTotal || !hasValidDataset) return;
 
       // Update total solved count
       const totalSolvedEl = document.getElementById('lc-stat-total');
       if (totalSolvedEl) {
-        totalSolvedEl.textContent = data.totalSolved;
+        totalSolvedEl.textContent = String(totalSolved);
       }
 
       // Update easy solved
       const easyEl = document.getElementById('lc-stat-easy');
-      if (easyEl && typeof data.easySolved === 'number') {
-        easyEl.textContent = `${data.easySolved} / ${data.totalEasy || 976}`;
+      if (easyEl && Number.isInteger(easySolved) && easySolved >= 0) {
+        easyEl.textContent = `${easySolved} / ${Number.isInteger(totalEasy) && totalEasy > 0 ? totalEasy : 976}`;
       }
 
       // Update medium solved
       const medEl = document.getElementById('lc-stat-medium');
-      if (medEl && typeof data.mediumSolved === 'number') {
-        medEl.textContent = `${data.mediumSolved} / ${data.totalMedium || 2148}`;
+      if (medEl && Number.isInteger(mediumSolved) && mediumSolved >= 0) {
+        medEl.textContent = `${mediumSolved} / ${Number.isInteger(totalMedium) && totalMedium > 0 ? totalMedium : 2148}`;
       }
 
       // Update hard solved
       const hardEl = document.getElementById('lc-stat-hard');
-      if (hardEl && typeof data.hardSolved === 'number') {
-        hardEl.textContent = `${data.hardSolved} / ${data.totalHard || 991}`;
+      if (hardEl && Number.isInteger(hardSolved) && hardSolved >= 0) {
+        hardEl.textContent = `${hardSolved} / ${Number.isInteger(totalHard) && totalHard > 0 ? totalHard : 991}`;
       }
 
       // Update progress bars (0% when count is 0)
       const easyBar = document.getElementById('lc-bar-easy');
-      if (easyBar && typeof data.easySolved === 'number') {
-        easyBar.style.width = (data.easySolved > 0 ? Math.min(100, Math.max(10, data.easySolved * 15)) : 0) + '%';
+      if (easyBar && Number.isInteger(easySolved) && easySolved >= 0) {
+        easyBar.style.width = (easySolved > 0 ? Math.min(100, Math.max(10, easySolved * 15)) : 0) + '%';
       }
       const medBar = document.getElementById('lc-bar-medium');
-      if (medBar && typeof data.mediumSolved === 'number') {
-        medBar.style.width = (data.mediumSolved > 0 ? Math.min(100, Math.max(10, data.mediumSolved * 10)) : 0) + '%';
+      if (medBar && Number.isInteger(mediumSolved) && mediumSolved >= 0) {
+        medBar.style.width = (mediumSolved > 0 ? Math.min(100, Math.max(10, mediumSolved * 10)) : 0) + '%';
       }
       const hardBar = document.getElementById('lc-bar-hard');
-      if (hardBar && typeof data.hardSolved === 'number') {
-        hardBar.style.width = (data.hardSolved > 0 ? Math.min(100, Math.max(10, data.hardSolved * 20)) : 0) + '%';
+      if (hardBar && Number.isInteger(hardSolved) && hardSolved >= 0) {
+        hardBar.style.width = (hardSolved > 0 ? Math.min(100, Math.max(10, hardSolved * 20)) : 0) + '%';
       }
     } catch (e) {
       console.log('LeetCode live sync notice:', e);
     }
   }
 
-  const activeModals = [];
-
   function openModalDialog(modalEl, triggerEl, focusEl, getSyncState, renderFn) {
     if (!modalEl) return;
+    closeMobileMenu();
     modalEl.removeAttribute('hidden');
     if (document.body && document.body.style) {
       document.body.style.overflow = 'hidden';
@@ -1117,19 +1311,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFn();
     if (focusEl && typeof focusEl.focus === 'function') {
       focusEl.focus();
-    }
-  }
-
-  function closeModalDialog(modalEl) {
-    if (!modalEl || modalEl.getAttribute('hidden') !== null) return;
-    modalEl.setAttribute('hidden', '');
-    const idx = activeModals.findIndex(m => m.modalEl === modalEl);
-    const entry = idx >= 0 ? activeModals.splice(idx, 1)[0] : null;
-    if (activeModals.length === 0 && document.body && document.body.style) {
-      document.body.style.overflow = '';
-    }
-    if (entry && entry.triggerEl && typeof entry.triggerEl.focus === 'function') {
-      entry.triggerEl.focus();
     }
   }
 
@@ -1185,16 +1366,26 @@ document.addEventListener('DOMContentLoaded', () => {
   syncCodeforcesLive();
   syncLeetCodeLive();
 
-  // Mobile menu toggle
+  // Mobile menu toggle & outside-click close
   if (navToggle && navMenu) {
     navToggle.addEventListener('click', () => {
       navMenu.classList.toggle('open');
       const isOpen = navMenu.classList.contains('open');
       navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      navToggle.innerHTML = isOpen 
-        ? '<i class="fa-solid fa-xmark"></i>' 
-        : '<i class="fa-solid fa-bars"></i>';
+      setNavToggleIcon(isOpen);
     });
+
+    document.addEventListener('click', (e) => {
+      if (navMenu.classList.contains('open') && headerEl && !headerEl.contains(e.target)) {
+        closeMobileMenu();
+      }
+    });
+  }
+
+  function getFocusableElements(container) {
+    if (!container) return [];
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(container.querySelectorAll(selector)).filter(el => el.offsetParent !== null);
   }
 
   document.addEventListener('keydown', (e) => {
@@ -1203,6 +1394,26 @@ document.addEventListener('DOMContentLoaded', () => {
         closeModalDialog(activeModals[activeModals.length - 1].modalEl);
       } else {
         closeMobileMenu();
+      }
+      return;
+    }
+
+    if (e.key === 'Tab' && activeModals.length > 0) {
+      const topModal = activeModals[activeModals.length - 1].modalEl;
+      const focusable = getFocusableElements(topModal);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (e.shiftKey) {
+        if (document.activeElement === first || !topModal.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !topModal.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
       }
     }
   });
