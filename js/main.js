@@ -367,6 +367,42 @@ document.addEventListener('DOMContentLoaded', () => {
   const CF_HANDLE = 'Rohit_Adhikari';
   // Private group/mashup solves omitted from Codeforces' public user.status API (503 profile - 499 public)
   const CF_PRIVATE_SOLVED_OFFSET = 4;
+  const CF_SOLVED_CACHE_KEY = 'cf_solved_count_' + CF_HANDLE;
+
+  function updateCodeforcesSolvedCount(totalSolved) {
+    if (!Number.isInteger(totalSolved) || totalSolved <= 0) return;
+
+    const cfStatSolvedEl = document.getElementById('cf-stat-solved');
+    if (cfStatSolvedEl) {
+      cfStatSolvedEl.textContent = String(totalSolved);
+    }
+
+    document.querySelectorAll('.cf-solved-count-value').forEach(el => {
+      el.textContent = String(totalSolved);
+    });
+
+    if (typeof document.querySelector === 'function') {
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) {
+        const content = metaDesc.getAttribute('content') || '';
+        if (content.includes('Codeforces solves')) {
+          metaDesc.setAttribute('content', content.replace(/\d+\+\s*Codeforces solves/, `${totalSolved}+ Codeforces solves`));
+        }
+      }
+    }
+  }
+
+  // Hydrate immediately from last synced count (never below static fallback)
+  try {
+    const cachedCount = Number(window.localStorage && window.localStorage.getItem(CF_SOLVED_CACHE_KEY));
+    const initialEl = document.getElementById('cf-stat-solved');
+    const htmlFallback = initialEl ? Number(initialEl.textContent) : 0;
+    if (Number.isInteger(cachedCount) && cachedCount > 0 && cachedCount >= htmlFallback) {
+      updateCodeforcesSolvedCount(cachedCount);
+    }
+  } catch {
+    // Ignore storage access errors when browser storage is restricted
+  }
 
   function sanitizeCodeforcesAvatarUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return null;
@@ -1163,10 +1199,17 @@ document.addEventListener('DOMContentLoaded', () => {
               solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
               cfStatusSyncState = 'loaded';
 
-              // Update Exact Solved Count (public API solves + private group offset)
-              const solvedEl = document.getElementById('cf-stat-solved');
-              if (solvedEl && solvedMap.size > 0) {
-                solvedEl.textContent = String(solvedMap.size + CF_PRIVATE_SOLVED_OFFSET);
+              // Update Exact Solved Count (public API solves + private group offset) across Home & CF tabs
+              if (solvedMap.size > 0) {
+                const totalSolvedCount = solvedMap.size + CF_PRIVATE_SOLVED_OFFSET;
+                updateCodeforcesSolvedCount(totalSolvedCount);
+                try {
+                  if (window.localStorage) {
+                    window.localStorage.setItem(CF_SOLVED_CACHE_KEY, String(totalSolvedCount));
+                  }
+                } catch {
+                  // Ignore storage write errors when browser storage is restricted
+                }
               }
 
               // Update Total Submissions
