@@ -63,6 +63,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Mobile menu toggle handler
+  if (navToggle) {
+    navToggle.addEventListener('click', () => {
+      const isOpen = navMenu.classList.toggle('open');
+      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      setNavToggleIcon(isOpen);
+    });
+  }
+
   function syncActiveTabControls(activePanelId) {
     const isCPTab = ['tab-codeforces', 'tab-leetcode', 'tab-kaggle', 'tab-cp'].includes(activePanelId);
 
@@ -191,14 +200,27 @@ document.addEventListener('DOMContentLoaded', () => {
   /**
    * Codeforces Submission Activity Heatmap Generator
    * Generates 52 columns (weeks) x 7 rows (days) representing 364 days of coding activity
+   * Uses the latest date in dateMap as reference point (or today if map is empty)
    */
-  function buildSubmissionHeatmap(dateMap) {
+  function buildSubmissionHeatmap(dateMap, referenceDate = null) {
     const heatmapContainer = document.getElementById('cf-heatmap');
     if (!heatmapContainer) return;
 
     heatmapContainer.replaceChildren();
 
-    const today = new Date();
+    // Determine reference date: use latest date in dataMap, or today as fallback
+    let today;
+    if (referenceDate) {
+      today = new Date(referenceDate);
+    } else if (dateMap && Object.keys(dateMap).length > 0) {
+      // Find latest date in the map
+      const dates = Object.keys(dateMap).sort();
+      const latestDateStr = dates[dates.length - 1];
+      today = new Date(latestDateStr + 'T23:59:59'); // End of that day
+    } else {
+      today = new Date();
+    }
+
     const totalWeeks = 52;
     const daysPerWeek = 7;
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -211,7 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
       for (let d = 0; d < daysPerWeek; d++) {
         const cell = document.createElement('div');
         
-        // Compute date for this cell (going back from today)
+        // Compute date for this cell (going back from reference date)
         const daysAgo = (totalWeeks - 1 - w) * 7 + (6 - d);
         const cellDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
 
@@ -256,7 +278,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Render initial heatmap immediately using preloaded verified dates
-  buildSubmissionHeatmap(CF_PRELOADED_DATES);
+  // Uses latest date in preloaded data as reference (2026-11-15)
+  buildSubmissionHeatmap(CF_PRELOADED_DATES, '2026-11-15');
 
   /**
    * Group Codeforces language strings into clean display buckets and render bar/list
@@ -1035,10 +1058,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     cfSyncInFlight = (async () => {
       try {
+        // Use CORS proxy (api.allorigins.win) to bypass Codeforces API CORS restrictions
+        const corsProxy = 'https://api.allorigins.win/raw?url=';
         const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
-          needInfo ? fetchJsonWithTimeout(`https://codeforces.com/api/user.info?handles=${handle}`) : Promise.resolve(null),
-          needRating ? fetchJsonWithTimeout(`https://codeforces.com/api/user.rating?handle=${handle}`) : Promise.resolve(null),
-          needStatus ? fetchJsonWithTimeout(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`) : Promise.resolve(null)
+          needInfo ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.info?handles=${handle}`)}`) : Promise.resolve(null),
+          needRating ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.rating?handle=${handle}`)}`) : Promise.resolve(null),
+          needStatus ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`)}`) : Promise.resolve(null)
         ]);
 
         // 1. User Info
@@ -1319,18 +1344,21 @@ document.addEventListener('DOMContentLoaded', () => {
         hardEl.textContent = `${hardSolved} / ${Number.isInteger(totalHard) && totalHard > 0 ? totalHard : 991}`;
       }
 
-      // Update progress bars (0% when count is 0)
+      // Update progress bars with actual percentages
       const easyBar = document.getElementById('lc-bar-easy');
-      if (easyBar && Number.isInteger(easySolved) && easySolved >= 0) {
-        easyBar.style.width = (easySolved > 0 ? Math.min(100, Math.max(10, easySolved * 15)) : 0) + '%';
+      if (easyBar && Number.isInteger(easySolved) && easySolved >= 0 && Number.isInteger(totalEasy) && totalEasy > 0) {
+        const pct = (easySolved / totalEasy) * 100;
+        easyBar.style.width = (easySolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
       const medBar = document.getElementById('lc-bar-medium');
-      if (medBar && Number.isInteger(mediumSolved) && mediumSolved >= 0) {
-        medBar.style.width = (mediumSolved > 0 ? Math.min(100, Math.max(10, mediumSolved * 10)) : 0) + '%';
+      if (medBar && Number.isInteger(mediumSolved) && mediumSolved >= 0 && Number.isInteger(totalMedium) && totalMedium > 0) {
+        const pct = (mediumSolved / totalMedium) * 100;
+        medBar.style.width = (mediumSolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
       const hardBar = document.getElementById('lc-bar-hard');
-      if (hardBar && Number.isInteger(hardSolved) && hardSolved >= 0) {
-        hardBar.style.width = (hardSolved > 0 ? Math.min(100, Math.max(10, hardSolved * 20)) : 0) + '%';
+      if (hardBar && Number.isInteger(hardSolved) && hardSolved >= 0 && Number.isInteger(totalHard) && totalHard > 0) {
+        const pct = (hardSolved / totalHard) * 100;
+        hardBar.style.width = (hardSolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
     } catch (e) {
       console.log('LeetCode live sync notice:', e);
@@ -1409,21 +1437,12 @@ document.addEventListener('DOMContentLoaded', () => {
   syncCodeforcesLive();
   syncLeetCodeLive();
 
-  // Mobile menu toggle & outside-click close
-  if (navToggle && navMenu) {
-    navToggle.addEventListener('click', () => {
-      navMenu.classList.toggle('open');
-      const isOpen = navMenu.classList.contains('open');
-      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      setNavToggleIcon(isOpen);
-    });
-
-    document.addEventListener('click', (e) => {
-      if (navMenu.classList.contains('open') && headerEl && !headerEl.contains(e.target)) {
-        closeMobileMenu();
-      }
-    });
-  }
+  // Outside-click close for mobile menu
+  document.addEventListener('click', (e) => {
+    if (navMenu && navMenu.classList.contains('open') && headerEl && !headerEl.contains(e.target)) {
+      closeMobileMenu();
+    }
+  });
 
   function getFocusableElements(container) {
     if (!container) return [];
