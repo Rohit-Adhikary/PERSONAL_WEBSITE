@@ -55,16 +55,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function closeMobileMenu() {
     if (navMenu && navMenu.classList.contains('open')) {
+      const restoreFocusToToggle = navMenu.contains(document.activeElement);
       navMenu.classList.remove('open');
       if (navToggle) {
         navToggle.setAttribute('aria-expanded', 'false');
         setNavToggleIcon(false);
+        if (restoreFocusToToggle && typeof navToggle.focus === 'function') {
+          navToggle.focus();
+        }
       }
     }
   }
 
   // Mobile menu toggle handler
-  if (navToggle) {
+  if (navToggle && navMenu) {
     navToggle.addEventListener('click', () => {
       const isOpen = navMenu.classList.toggle('open');
       navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
@@ -197,10 +201,33 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   const CF_PRELOADED_DATES = {"2026-11-15": 3, "2026-11-13": 2, "2026-11-12": 5, "2026-11-02": 6, "2026-11-01": 1, "2026-10-31": 8, "2026-10-27": 1, "2026-10-26": 1, "2026-10-17": 1, "2026-10-11": 1, "2026-10-09": 2, "2026-09-25": 3, "2026-09-22": 2, "2026-09-20": 15, "2026-09-19": 10, "2026-09-18": 1, "2026-09-17": 3, "2026-09-16": 1, "2026-09-15": 6, "2026-09-14": 1, "2026-09-13": 2, "2026-09-12": 2, "2026-09-11": 12, "2026-09-10": 1, "2026-09-09": 3, "2026-09-08": 13, "2026-09-07": 4, "2026-09-06": 4, "2026-09-05": 8, "2026-09-04": 10, "2026-09-03": 5, "2026-09-02": 8, "2026-09-01": 4, "2026-08-31": 2, "2026-08-30": 2, "2026-08-29": 3, "2026-08-28": 7, "2026-08-27": 1, "2026-08-26": 1, "2026-08-25": 2, "2026-08-24": 4, "2026-08-23": 1, "2026-08-22": 7, "2026-08-21": 3, "2026-08-20": 9, "2026-08-19": 1, "2026-08-18": 2, "2026-08-17": 1, "2026-08-16": 4, "2026-08-15": 6, "2026-08-14": 5, "2026-08-13": 9, "2026-08-12": 10, "2026-08-11": 1, "2026-08-10": 7, "2026-08-09": 8, "2026-08-08": 9, "2026-08-07": 5, "2026-08-06": 8, "2026-08-05": 6, "2026-08-04": 2, "2026-08-03": 10, "2026-08-02": 23, "2026-08-01": 8, "2026-07-31": 9, "2026-07-30": 3, "2026-07-29": 9, "2026-07-28": 6, "2026-07-27": 3, "2026-07-26": 2, "2026-07-25": 1, "2026-07-24": 1, "2026-07-23": 1, "2026-07-22": 5, "2026-07-21": 1, "2026-07-20": 2, "2026-07-19": 1, "2026-07-18": 5, "2026-07-17": 7, "2026-07-16": 1, "2026-07-15": 1, "2026-07-14": 5, "2026-07-13": 14, "2026-07-12": 4, "2026-07-11": 1, "2026-07-10": 2, "2026-07-09": 6, "2026-07-08": 2, "2026-07-07": 1, "2026-07-06": 4, "2026-07-05": 1, "2026-07-02": 1, "2026-06-30": 2, "2026-06-29": 1, "2026-06-28": 1, "2026-06-27": 1, "2026-06-26": 1, "2026-06-25": 1, "2026-06-24": 1, "2026-06-22": 1, "2026-06-21": 4, "2026-06-20": 2, "2026-06-19": 1, "2026-06-18": 1, "2026-06-17": 1, "2026-06-16": 2, "2026-06-15": 1, "2026-06-14": 2, "2026-06-13": 1, "2026-06-12": 1, "2026-06-11": 1, "2026-06-10": 1, "2026-06-09": 4, "2026-06-08": 1, "2026-06-07": 4, "2026-06-06": 1, "2026-06-05": 1, "2026-06-04": 1, "2026-06-03": 1, "2026-06-02": 1, "2026-06-01": 1, "2026-05-30": 2, "2026-05-29": 1, "2026-05-28": 2, "2026-05-27": 1, "2026-05-26": 1, "2026-05-25": 1, "2026-05-24": 1, "2026-05-23": 1, "2026-05-22": 2, "2026-05-21": 2, "2026-05-20": 3, "2026-05-19": 3, "2026-05-17": 2, "2026-05-16": 3, "2026-05-15": 2, "2026-05-14": 1, "2026-05-13": 5, "2026-05-12": 1, "2026-05-11": 1, "2026-05-10": 1, "2026-05-09": 5, "2026-05-08": 4, "2026-05-07": 1, "2026-05-06": 1, "2026-05-05": 5, "2026-05-04": 1, "2026-05-03": 1, "2026-05-02": 2, "2026-05-01": 1, "2026-04-30": 1, "2026-04-29": 2, "2026-04-28": 3, "2026-04-27": 2, "2026-04-26": 1, "2026-04-25": 1, "2026-04-23": 1, "2026-04-22": 2, "2026-04-21": 2, "2026-04-20": 1, "2026-04-19": 2, "2026-04-18": 1, "2026-04-17": 5, "2026-04-16": 1, "2026-04-15": 1, "2026-04-14": 1, "2026-04-13": 1, "2026-04-12": 2, "2026-04-11": 3, "2026-04-10": 2, "2026-04-09": 1, "2026-04-08": 2, "2026-04-07": 2, "2026-04-06": 1, "2026-04-05": 3, "2026-04-04": 13, "2026-04-03": 4, "2026-04-02": 2, "2026-04-01": 3, "2026-03-31": 3, "2026-03-30": 2, "2026-03-29": 9, "2026-03-28": 2, "2026-03-27": 1, "2026-03-26": 5, "2026-03-25": 1, "2026-03-24": 1, "2026-03-23": 2, "2026-03-22": 4, "2026-03-21": 3, "2026-03-20": 1, "2026-03-19": 10, "2026-03-18": 5, "2026-03-17": 1, "2026-03-16": 8, "2026-03-15": 2, "2026-03-14": 3, "2026-03-13": 4, "2026-03-12": 8, "2026-03-11": 1, "2026-03-10": 4, "2026-03-09": 4, "2026-03-08": 12, "2026-03-07": 5, "2026-03-06": 12, "2026-03-05": 1, "2026-03-04": 6, "2026-03-03": 8, "2026-03-02": 9, "2026-03-01": 23, "2026-02-28": 17, "2026-02-27": 14, "2026-02-26": 11, "2026-02-25": 8, "2026-02-24": 4, "2026-02-23": 9, "2026-02-22": 2, "2026-02-21": 15, "2026-02-20": 1, "2026-02-19": 9, "2026-02-18": 5, "2026-02-17": 1, "2026-02-16": 3, "2026-02-15": 14, "2026-02-14": 9, "2026-02-13": 1, "2026-02-12": 1, "2026-02-11": 8, "2026-02-10": 2, "2026-02-09": 4, "2026-02-08": 1, "2026-02-07": 3, "2026-02-06": 16, "2026-02-05": 8, "2026-02-04": 7, "2026-02-03": 2, "2025-11-20": 13, "2025-10-26": 1, "2025-10-21": 2, "2025-10-16": 4, "2025-10-12": 3};
 
+  function parseLocalIsoDate(dateInput) {
+    if (dateInput instanceof Date) {
+      return Number.isNaN(dateInput.getTime())
+        ? null
+        : new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+    }
+    if (typeof dateInput !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput.trim());
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const parsed = new Date(year, month - 1, day);
+    if (
+      parsed.getFullYear() !== year ||
+      parsed.getMonth() !== month - 1 ||
+      parsed.getDate() !== day
+    ) {
+      return null;
+    }
+    return parsed;
+  }
+
   /**
    * Codeforces Submission Activity Heatmap Generator
    * Generates 52 columns (weeks) x 7 rows (days) representing 364 days of coding activity
-   * Uses the latest date in dateMap as reference point (or today if map is empty)
+   * Uses local date parsing to avoid UTC timezone off-by-one shifts
    */
   function buildSubmissionHeatmap(dateMap, referenceDate = null) {
     const heatmapContainer = document.getElementById('cf-heatmap');
@@ -208,17 +235,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     heatmapContainer.replaceChildren();
 
-    // Determine reference date: use latest date in dataMap, or today as fallback
-    let today;
-    if (referenceDate) {
-      today = new Date(referenceDate);
-    } else if (dateMap && Object.keys(dateMap).length > 0) {
-      // Find latest date in the map
-      const dates = Object.keys(dateMap).sort();
-      const latestDateStr = dates[dates.length - 1];
-      today = new Date(latestDateStr + 'T23:59:59'); // End of that day
-    } else {
-      today = new Date();
+    const safeMap = dateMap && typeof dateMap === 'object' ? dateMap : Object.create(null);
+
+    // Determine reference date in local time: explicit referenceDate -> latest valid ISO date key -> today
+    let today = parseLocalIsoDate(referenceDate);
+    if (!today) {
+      const validDates = Object.keys(safeMap)
+        .filter(key => parseLocalIsoDate(key) !== null)
+        .sort();
+      if (validDates.length > 0) {
+        today = parseLocalIsoDate(validDates[validDates.length - 1]);
+      }
+    }
+    if (!today) {
+      const now = new Date();
+      today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     }
 
     const totalWeeks = 52;
@@ -244,8 +275,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const readableDate = `${dayNames[cellDate.getDay()]}, ${monthNames[cellDate.getMonth()]} ${cellDate.getDate()}, ${cellDate.getFullYear()}`;
 
-        // Look up actual count from Rohit_Adhikari's submission history
-        const count = dateMap[isoDateKey] || 0;
+        // Look up actual count safely without matching prototype properties
+        const rawCount = Object.prototype.hasOwnProperty.call(safeMap, isoDateKey)
+          ? Number(safeMap[isoDateKey])
+          : 0;
+        const count = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
         let lvl = 0;
 
         if (count >= 9) {
@@ -511,8 +545,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatSolvedDate(unixSeconds) {
-    if (!unixSeconds) return '';
-    const d = new Date(unixSeconds * 1000);
+    const ts = Number(unixSeconds);
+    if (!Number.isFinite(ts) || ts <= 0) return '';
+    const d = new Date(ts * 1000);
+    if (Number.isNaN(d.getTime())) return '';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   }
@@ -866,13 +902,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let bestDelta = -Infinity;
     let peakRating = -Infinity;
     for (const c of contestHistoryList) {
-      if (c.rank < bestRank) bestRank = c.rank;
+      if (c.rank > 0 && c.rank < bestRank) bestRank = c.rank;
       if (c.delta > bestDelta) bestDelta = c.delta;
       if (c.newRating > peakRating) peakRating = c.newRating;
     }
+    const bestRankLabel = Number.isFinite(bestRank) ? `#${bestRank}` : 'N/A';
+    const bestDeltaVal = Number.isFinite(bestDelta) ? bestDelta : 0;
+    const peakRatingVal = Number.isFinite(peakRating) ? peakRating : 0;
 
     if (subtitleEl) {
-      subtitleEl.textContent = `${totalContests} rated contests · Best rank #${bestRank} · Peak rating ${peakRating}`;
+      subtitleEl.textContent = `${totalContests} rated contests · Best rank ${bestRankLabel} · Peak rating ${peakRatingVal}`;
     }
 
     if (overviewEl) {
@@ -881,9 +920,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const summaryCards = [
         { val: String(totalContests), lbl: 'Contests', cls: '' },
-        { val: `#${bestRank}`, lbl: 'Best Rank', cls: '' },
-        { val: bestDelta >= 0 ? `+${bestDelta}` : String(bestDelta), lbl: 'Best Gain', cls: bestDelta > 0 ? 'positive' : '' },
-        { val: String(peakRating), lbl: 'Peak Rating', cls: 'rank', rankClass: getCodeforcesRankClass(peakRating) }
+        { val: bestRankLabel, lbl: 'Best Rank', cls: '' },
+        { val: bestDeltaVal >= 0 ? `+${bestDeltaVal}` : String(bestDeltaVal), lbl: 'Best Gain', cls: bestDeltaVal > 0 ? 'positive' : '' },
+        { val: String(peakRatingVal), lbl: 'Peak Rating', cls: 'rank', rankClass: getCodeforcesRankClass(peakRatingVal) }
       ];
 
       summaryCards.forEach(item => {
@@ -926,7 +965,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     filtered.sort((a, b) => {
-      if (sortOrder === 'rank-asc') return a.rank - b.rank || b.updatedAt - a.updatedAt;
+      if (sortOrder === 'rank-asc') return (a.rank || Infinity) - (b.rank || Infinity) || b.updatedAt - a.updatedAt;
       if (sortOrder === 'delta-desc') return b.delta - a.delta || b.updatedAt - a.updatedAt;
       if (sortOrder === 'rating-desc') return b.newRating - a.newRating || b.updatedAt - a.updatedAt;
       return b.updatedAt - a.updatedAt || b.index - a.index;
@@ -979,7 +1018,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const rankPill = document.createElement('span');
       rankPill.className = 'cf-contest-rank-pill';
-      rankPill.textContent = `Rank #${c.rank}`;
+      rankPill.textContent = c.rank > 0 ? `Rank #${c.rank}` : 'Rank N/A';
 
       const deltaPill = document.createElement('span');
       const deltaClass = c.delta > 0 ? 'pos' : c.delta < 0 ? 'neg' : 'flat';
@@ -1033,6 +1072,36 @@ document.addEventListener('DOMContentLoaded', () => {
     el.replaceChildren(strong, document.createTextNode(suffixText));
   }
 
+  const CF_CORS_PROXY = 'https://api.allorigins.win/raw?url=';
+  let cfProxyQueue = Promise.resolve();
+
+  function enqueueProxyFetch(apiUrl, timeoutMs = 10000) {
+    const task = cfProxyQueue.then(
+      () => fetchJsonWithTimeout(`${CF_CORS_PROXY}${encodeURIComponent(apiUrl)}`, timeoutMs)
+    );
+    // Space out fallback calls to reduce Codeforces rate-limiting on shared proxy IPs
+    cfProxyQueue = task
+      .catch(() => {})
+      .then(() => new Promise(resolve => setTimeout(resolve, 400)));
+    return task;
+  }
+
+  /**
+   * Prefer direct Codeforces API fetch (no third-party proxy exposure or shared rate-limit).
+   * Fall back to CORS proxy only if the direct browser request fails.
+   */
+  async function fetchCodeforcesJson(apiUrl, timeoutMs = 10000) {
+    try {
+      const directData = await fetchJsonWithTimeout(apiUrl, Math.min(timeoutMs, 8000));
+      if (directData && typeof directData === 'object') {
+        return directData;
+      }
+    } catch {
+      // Fall through to CORS proxy fallback when direct request is blocked or fails
+    }
+    return enqueueProxyFetch(apiUrl, timeoutMs);
+  }
+
   /**
    * Live Codeforces API Sync
    * Fetches real-time stats and submissions for handle Rohit_Adhikari
@@ -1058,12 +1127,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     cfSyncInFlight = (async () => {
       try {
-        // Use CORS proxy (api.allorigins.win) to bypass Codeforces API CORS restrictions
-        const corsProxy = 'https://api.allorigins.win/raw?url=';
         const [infoRes, ratingRes, statusRes] = await Promise.allSettled([
-          needInfo ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.info?handles=${handle}`)}`) : Promise.resolve(null),
-          needRating ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.rating?handle=${handle}`)}`) : Promise.resolve(null),
-          needStatus ? fetchJsonWithTimeout(`${corsProxy}${encodeURIComponent(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`)}`) : Promise.resolve(null)
+          needInfo ? fetchCodeforcesJson(`https://codeforces.com/api/user.info?handles=${handle}`) : Promise.resolve(null),
+          needRating ? fetchCodeforcesJson(`https://codeforces.com/api/user.rating?handle=${handle}`) : Promise.resolve(null),
+          needStatus ? fetchCodeforcesJson(`https://codeforces.com/api/user.status?handle=${handle}&from=1&count=10000`) : Promise.resolve(null)
         ]);
 
         // 1. User Info
@@ -1140,17 +1207,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 .slice()
                 .sort((a, b) => (Number(a.ratingUpdateTimeSeconds) || 0) - (Number(b.ratingUpdateTimeSeconds) || 0))
                 .map((item, idx) => {
-                  const oldR = Number(item.oldRating) || 0;
-                  const newR = Number(item.newRating) || 0;
+                  const oldR = Number.isFinite(Number(item.oldRating)) ? Number(item.oldRating) : 0;
+                  const newR = Number.isFinite(Number(item.newRating)) ? Number(item.newRating) : 0;
+                  const rawRank = Number(item.rank);
+                  const rawCid = Number(item.contestId);
+                  const rawUpdated = Number(item.ratingUpdateTimeSeconds);
                   return {
                     index: idx + 1,
-                    contestId: Number(item.contestId) || 0,
+                    contestId: Number.isInteger(rawCid) && rawCid > 0 ? rawCid : 0,
                     contestName: typeof item.contestName === 'string' && item.contestName ? item.contestName : 'Codeforces Contest',
-                    rank: Number(item.rank) || 0,
+                    rank: Number.isInteger(rawRank) && rawRank > 0 ? rawRank : 0,
                     oldRating: oldR,
                     newRating: newR,
                     delta: newR - oldR,
-                    updatedAt: Number(item.ratingUpdateTimeSeconds) || 0
+                    updatedAt: Number.isFinite(rawUpdated) && rawUpdated > 0 && !Number.isNaN(new Date(rawUpdated * 1000).getTime()) ? rawUpdated : 0
                   };
                 });
               cfRatingSyncState = 'loaded';
@@ -1181,11 +1251,12 @@ document.addEventListener('DOMContentLoaded', () => {
               submissions.forEach(sub => {
                 if (!sub || typeof sub !== 'object') return;
                 const ts = Number(sub.creationTimeSeconds);
-                if (Number.isFinite(ts) && ts > 0) {
-                  const d = new Date(ts * 1000);
-                  const y = d.getFullYear();
-                  const m = String(d.getMonth() + 1).padStart(2, '0');
-                  const dayNum = String(d.getDate()).padStart(2, '0');
+                const validDate = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null;
+                const hasValidTimestamp = validDate !== null && !Number.isNaN(validDate.getTime());
+                if (hasValidTimestamp) {
+                  const y = validDate.getFullYear();
+                  const m = String(validDate.getMonth() + 1).padStart(2, '0');
+                  const dayNum = String(validDate.getDate()).padStart(2, '0');
                   const dKey = `${y}-${m}-${dayNum}`;
                   liveDateMap[dKey] = (liveDateMap[dKey] || 0) + 1;
                 }
@@ -1202,7 +1273,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? `${cid}_${idx}`
                     : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name || ''}_${idx}`;
 
-                  const safeTs = Number.isFinite(ts) && ts > 0 ? ts : 0;
+                  const safeTs = hasValidTimestamp ? ts : 0;
                   const existing = solvedMap.get(probKey);
                   if (!existing || safeTs > existing.solvedAt) {
                     solvedMap.set(probKey, {
@@ -1326,38 +1397,42 @@ document.addEventListener('DOMContentLoaded', () => {
         totalSolvedEl.textContent = String(totalSolved);
       }
 
+      const resolvedTotalEasy = Number.isInteger(totalEasy) && totalEasy > 0 ? totalEasy : 976;
+      const resolvedTotalMedium = Number.isInteger(totalMedium) && totalMedium > 0 ? totalMedium : 2148;
+      const resolvedTotalHard = Number.isInteger(totalHard) && totalHard > 0 ? totalHard : 991;
+
       // Update easy solved
       const easyEl = document.getElementById('lc-stat-easy');
       if (easyEl && Number.isInteger(easySolved) && easySolved >= 0) {
-        easyEl.textContent = `${easySolved} / ${Number.isInteger(totalEasy) && totalEasy > 0 ? totalEasy : 976}`;
+        easyEl.textContent = `${easySolved} / ${resolvedTotalEasy}`;
       }
 
       // Update medium solved
       const medEl = document.getElementById('lc-stat-medium');
       if (medEl && Number.isInteger(mediumSolved) && mediumSolved >= 0) {
-        medEl.textContent = `${mediumSolved} / ${Number.isInteger(totalMedium) && totalMedium > 0 ? totalMedium : 2148}`;
+        medEl.textContent = `${mediumSolved} / ${resolvedTotalMedium}`;
       }
 
       // Update hard solved
       const hardEl = document.getElementById('lc-stat-hard');
       if (hardEl && Number.isInteger(hardSolved) && hardSolved >= 0) {
-        hardEl.textContent = `${hardSolved} / ${Number.isInteger(totalHard) && totalHard > 0 ? totalHard : 991}`;
+        hardEl.textContent = `${hardSolved} / ${resolvedTotalHard}`;
       }
 
-      // Update progress bars with actual percentages
+      // Update progress bars with actual percentages using matching denominators
       const easyBar = document.getElementById('lc-bar-easy');
-      if (easyBar && Number.isInteger(easySolved) && easySolved >= 0 && Number.isInteger(totalEasy) && totalEasy > 0) {
-        const pct = (easySolved / totalEasy) * 100;
+      if (easyBar && Number.isInteger(easySolved) && easySolved >= 0) {
+        const pct = (easySolved / resolvedTotalEasy) * 100;
         easyBar.style.width = (easySolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
       const medBar = document.getElementById('lc-bar-medium');
-      if (medBar && Number.isInteger(mediumSolved) && mediumSolved >= 0 && Number.isInteger(totalMedium) && totalMedium > 0) {
-        const pct = (mediumSolved / totalMedium) * 100;
+      if (medBar && Number.isInteger(mediumSolved) && mediumSolved >= 0) {
+        const pct = (mediumSolved / resolvedTotalMedium) * 100;
         medBar.style.width = (mediumSolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
       const hardBar = document.getElementById('lc-bar-hard');
-      if (hardBar && Number.isInteger(hardSolved) && hardSolved >= 0 && Number.isInteger(totalHard) && totalHard > 0) {
-        const pct = (hardSolved / totalHard) * 100;
+      if (hardBar && Number.isInteger(hardSolved) && hardSolved >= 0) {
+        const pct = (hardSolved / resolvedTotalHard) * 100;
         hardBar.style.width = (hardSolved > 0 ? Math.max(2, Math.min(100, pct)) : 0) + '%';
       }
     } catch (e) {
