@@ -23,19 +23,387 @@ document.addEventListener('DOMContentLoaded', () => {
   const navMenu = document.getElementById('nav-menu');
   const headerEl = document.getElementById('navbar');
   const activeModals = [];
+  const modalCloseTimers = new WeakMap();
+  const counterFrames = new WeakMap();
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canAnimateFrame = !prefersReducedMotion && typeof requestAnimationFrame === 'function';
+
+  if (document.body && document.body.classList && !prefersReducedMotion) {
+    document.body.classList.add('animations-ready');
+  }
 
   let currentTabId = 'tab-home';
+  let hasInitializedPanelAnimations = false;
+
+  // Build scroll progress hairline inside header
+  const scrollProgressEl = headerEl && typeof document.createElement === 'function'
+    ? (() => {
+        const bar = document.createElement('div');
+        bar.className = 'nav-scroll-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        headerEl.appendChild(bar);
+        return bar;
+      })()
+    : null;
+
+  let scrollRafPending = false;
+  function updateHeaderAndScrollProgress() {
+    scrollRafPending = false;
+    const scrollY = Number(window.scrollY || window.pageYOffset || 0);
+    if (headerEl && headerEl.classList) {
+      headerEl.classList.toggle('scrolled', scrollY > 12);
+    }
+    if (scrollProgressEl && document.documentElement) {
+      const docHeight = Number(document.documentElement.scrollHeight || 0);
+      const winHeight = Number(window.innerHeight || 0);
+      const maxScroll = Math.max(0, docHeight - winHeight);
+      const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
+      scrollProgressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+  }
+
+  function scheduleScrollUpdate() {
+    if (!canAnimateFrame) {
+      updateHeaderAndScrollProgress();
+      return;
+    }
+    if (!scrollRafPending) {
+      scrollRafPending = true;
+      requestAnimationFrame(updateHeaderAndScrollProgress);
+    }
+  }
+
+  window.addEventListener('scroll', scheduleScrollUpdate, { passive: true });
+  updateHeaderAndScrollProgress();
+
+  // Desktop navbar gliding active pill indicator
+  const navListEl = document.querySelectorAll('.nav-list')[0] || null;
+  let navPillEl = null;
+  if (navListEl && navListEl.classList && typeof document.createElement === 'function') {
+    navListEl.querySelectorAll('li').forEach((li, idx) => {
+      if (li.style && typeof li.style.setProperty === 'function') {
+        li.style.setProperty('--nav-idx', String(idx));
+      }
+    });
+    navPillEl = document.createElement('span');
+    navPillEl.className = 'nav-pill-indicator';
+    navPillEl.setAttribute('aria-hidden', 'true');
+    navListEl.appendChild(navPillEl);
+    navListEl.classList.add('has-pill');
+  }
+
+  // Gliding pill indicators for each platform segmented switcher
+  const segIndicators = [];
+  document.querySelectorAll('.platform-segmented-nav').forEach(nav => {
+    if (!nav.classList || typeof document.createElement !== 'function') return;
+    const pill = document.createElement('span');
+    pill.className = 'seg-pill-indicator';
+    pill.setAttribute('aria-hidden', 'true');
+    nav.appendChild(pill);
+    nav.classList.add('has-pill');
+    segIndicators.push({ nav, pill });
+  });
+
+  function positionSlidingPill(container, pill, activeEl, opts = {}) {
+    if (!container || !pill) return;
+    if (!activeEl || !activeEl.offsetWidth || !activeEl.offsetHeight) {
+      pill.classList.remove('is-visible');
+      return;
+    }
+    const x = activeEl.offsetLeft || 0;
+    const y = activeEl.offsetTop || 0;
+    const w = activeEl.offsetWidth;
+    const h = activeEl.offsetHeight;
+    pill.style.width = `${w}px`;
+    if (opts.matchHeight) {
+      pill.style.height = `${h}px`;
+      pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    } else {
+      pill.style.transform = `translate3d(${x}px, 0, 0)`;
+    }
+    if (opts.isContact !== undefined) {
+      pill.classList.toggle('is-contact', Boolean(opts.isContact));
+    }
+    pill.classList.add('is-visible');
+  }
+
+  function updateAllSlidingPills() {
+    if (navListEl && navPillEl) {
+      const activeNav = Array.from(navLinks).find(l => l.classList.contains('active'));
+      const isContact = Boolean(activeNav && activeNav.classList.contains('nav-link-contact'));
+      positionSlidingPill(navListEl, navPillEl, activeNav, { isContact });
+    }
+    segIndicators.forEach(({ nav, pill }) => {
+      const activeSeg = Array.from(nav.querySelectorAll('.seg-btn')).find(b => b.classList.contains('active'));
+      positionSlidingPill(nav, pill, activeSeg, { matchHeight: true });
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    if (canAnimateFrame) {
+      requestAnimationFrame(updateAllSlidingPills);
+    } else {
+      updateAllSlidingPills();
+    }
+    scheduleScrollUpdate();
+  });
+
+  // Smooth ease-out cubic counter roll-up
+  function animateNumberValue(el, targetValue, suffix = '', duration = 700) {
+    if (!el) return;
+    const numericTarget = Number(targetValue);
+    if (!Number.isFinite(numericTarget)) return;
+
+    const prevFrame = counterFrames.get(el);
+    if (prevFrame && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(prevFrame);
+      counterFrames.delete(el);
+    }
+
+    if (!canAnimateFrame || duration <= 0) {
+      el.textContent = `${Math.round(numericTarget)}${suffix}`;
+      return;
+    }
+
+    const currentMatch = /^(-?\d+)/.exec(String(el.textContent || '').trim());
+    const startVal = currentMatch ? Number(currentMatch[1]) : 0;
+    const from = startVal === numericTarget ? 0 : startVal;
+    const startTime = typeof performance === 'object' && performance.now ? performance.now() : Date.now();
+
+    function tick(now) {
+      const elapsed = (now || Date.now()) - startTime;
+      const t = Math.min(1, Math.max(0, elapsed / duration));
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = Math.round(from + (numericTarget - from) * eased);
+      el.textContent = `${val}${suffix}`;
+      if (t < 1) {
+        const frameId = requestAnimationFrame(tick);
+        counterFrames.set(el, frameId);
+      } else {
+        counterFrames.delete(el);
+        el.textContent = `${Math.round(numericTarget)}${suffix}`;
+      }
+    }
+
+    const frameId = requestAnimationFrame(tick);
+    counterFrames.set(el, frameId);
+  }
+
+  function animatePanelMetrics(panel) {
+    if (!panel || prefersReducedMotion) return;
+    if (panel.id === 'tab-home') {
+      const heroSolved = document.getElementById('home-hero-cf-solved');
+      const nowSolved = document.getElementById('home-now-cf-solved');
+      if (heroSolved) animateNumberValue(heroSolved, Number(heroSolved.textContent), '', 820);
+      if (nowSolved) animateNumberValue(nowSolved, Number(nowSolved.textContent), '', 820);
+    } else if (panel.id === 'tab-codeforces') {
+      const cfSolved = document.getElementById('cf-stat-solved');
+      const cfContests = document.getElementById('cf-stat-contests');
+      const cfSubs = document.getElementById('cf-stat-submissions');
+      const cfStreak = document.getElementById('cf-stat-streak');
+      const cfMax = document.getElementById('cf-max-rating');
+      const cfCurr = document.getElementById('cf-current-rating');
+      if (cfSolved) animateNumberValue(cfSolved, Number(cfSolved.textContent), '', 760);
+      if (cfContests) animateNumberValue(cfContests, Number(cfContests.textContent), '', 650);
+      if (cfSubs) animateNumberValue(cfSubs, Number(cfSubs.textContent), '', 820);
+      if (cfMax) animateNumberValue(cfMax, Number(cfMax.textContent), '', 740);
+      if (cfCurr) animateNumberValue(cfCurr, Number(cfCurr.textContent), '', 740);
+      if (cfStreak) {
+        const m = /^(\d+)/.exec(String(cfStreak.textContent || ''));
+        if (m) animateNumberValue(cfStreak, Number(m[1]), ' Days', 780);
+      }
+    } else if (panel.id === 'tab-leetcode') {
+      const lcTotal = document.getElementById('lc-stat-total');
+      if (lcTotal) animateNumberValue(lcTotal, Number(lcTotal.textContent), '', 600);
+    }
+  }
+
+  // Register interactive spotlight/tilt cards and staggered reveal elements
+  const SPOTLIGHT_SELECTOR = '.explore-card, .skill-group, .cf-profile-card, .lc-profile-card, .kg-profile-card, .project-card, .badge-item, .kg-focus-card, .contact-box, .about-details-card, .heatmap-card, .cf-detail-card';
+  const TILT_SELECTOR = '.explore-card, .skill-group, .project-card, .badge-item, .kg-focus-card';
+  const REVEAL_SELECTOR = '.hero-header-row, .social-strip, .now-box, .now-item, .explore-card, .section-title-wrap, .about-main-text > p, .education-card-block, .about-details-card, .skill-group, .platform-header-row, .cf-profile-card, .heatmap-card, .cf-detail-card, .lc-profile-card, .badge-item, .kg-profile-card, .kg-focus-card, .project-card, .contact-box';
+
+  document.querySelectorAll('.skill-group').forEach(group => {
+    group.querySelectorAll('.skill-list li').forEach((li, idx) => {
+      if (li.style && typeof li.style.setProperty === 'function') {
+        li.style.setProperty('--pill-idx', String(idx));
+      }
+    });
+  });
+
+  if (typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll(SPOTLIGHT_SELECTOR).forEach(card => {
+      if (card.classList) card.classList.add('spotlight-card');
+    });
+    document.querySelectorAll(TILT_SELECTOR).forEach(card => {
+      if (card.classList) card.classList.add('tilt-card');
+    });
+  }
+
+  function setupCardPointerEffects() {
+    if (prefersReducedMotion || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+    document.querySelectorAll('.spotlight-card').forEach(card => {
+      const canTilt = card.classList && card.classList.contains('tilt-card');
+      let rafId = null;
+
+      card.addEventListener('pointermove', (e) => {
+        if (rafId !== null) return;
+        const rect = typeof card.getBoundingClientRect === 'function' ? card.getBoundingClientRect() : null;
+        if (!rect || rect.width === 0 || rect.height === 0) return;
+
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          const x = clientX - rect.left;
+          const y = clientY - rect.top;
+          if (card.style && typeof card.style.setProperty === 'function') {
+            card.style.setProperty('--mx', `${x.toFixed(1)}px`);
+            card.style.setProperty('--my', `${y.toFixed(1)}px`);
+          }
+          if (canTilt) {
+            const normX = (x / rect.width) - 0.5;
+            const normY = (y / rect.height) - 0.5;
+            const rotY = (normX * 6).toFixed(2);
+            const rotX = (-normY * 6).toFixed(2);
+            card.classList.add('is-tilting');
+            card.style.transform = `perspective(900px) rotateX(${rotX}deg) rotateY(${rotY}deg) translate3d(0, -4px, 0)`;
+          }
+        });
+      });
+
+      card.addEventListener('pointerleave', () => {
+        if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (canTilt) {
+          card.classList.remove('is-tilting');
+          card.style.transform = '';
+        }
+      });
+    });
+  }
+
+  // Tactile click ripple on primary buttons, chips, and clickable metric tiles
+  function setupClickRipples() {
+    if (prefersReducedMotion || typeof document.createElement !== 'function') return;
+    const rippleTargets = '.social-chip, .explore-card, .cf-metric-clickable, .direct-email-btn, .btn-outline-clean, .cf-retry-btn';
+    document.querySelectorAll(rippleTargets).forEach(el => {
+      el.addEventListener('pointerdown', (e) => {
+        if (typeof el.getBoundingClientRect !== 'function') return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const size = Math.max(rect.width, rect.height) * 0.9;
+        const ripple = document.createElement('span');
+        ripple.className = 'btn-ripple';
+        ripple.style.width = `${size}px`;
+        ripple.style.height = `${size}px`;
+        ripple.style.left = `${(e.clientX - rect.left) - size / 2}px`;
+        ripple.style.top = `${(e.clientY - rect.top) - size / 2}px`;
+        el.appendChild(ripple);
+        const cleanup = () => {
+          if (ripple.parentNode) ripple.parentNode.removeChild(ripple);
+        };
+        ripple.addEventListener('animationend', cleanup);
+        setTimeout(cleanup, 650);
+      });
+    });
+  }
+
+  let revealObserver = null;
+  if (!prefersReducedMotion && typeof IntersectionObserver === 'function') {
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+  }
+
+  function triggerPanelAnimations(panel, replay = false) {
+    if (!panel) return;
+    const items = panel.querySelectorAll(REVEAL_SELECTOR);
+    items.forEach((el, idx) => {
+      if (el.classList) el.classList.add('reveal-item');
+      if (el.style && typeof el.style.setProperty === 'function') {
+        el.style.setProperty('--stagger-idx', String(Math.min(idx, 10)));
+      }
+      if (prefersReducedMotion) {
+        if (el.classList) el.classList.add('is-visible');
+        return;
+      }
+      if (replay && el.classList) {
+        el.classList.remove('is-visible');
+        if (typeof el.offsetWidth === 'number') void el.offsetWidth;
+      }
+      if (revealObserver && !replay) {
+        revealObserver.observe(el);
+      } else if (el.classList) {
+        el.classList.add('is-visible');
+      }
+    });
+
+    // Replay heatmap wave cascade & bar fill animations when visiting CP/LeetCode tabs
+    if (!prefersReducedMotion) {
+      if (panel.id === 'tab-codeforces') {
+        panel.querySelectorAll('.heat-col').forEach((col, idx) => {
+          col.classList.remove('wave-in');
+          if (col.style && typeof col.style.setProperty === 'function') {
+            col.style.setProperty('--col-idx', String(idx));
+          }
+          if (typeof col.offsetWidth === 'number') void col.offsetWidth;
+          col.classList.add('wave-in');
+        });
+      }
+      panel.querySelectorAll('.lang-bar-fill, .bar-fill, .diff-progress-fill').forEach((bar, idx) => {
+        bar.classList.remove('bar-animate-in');
+        if (bar.style && typeof bar.style.setProperty === 'function') {
+          bar.style.setProperty('--bar-idx', String(idx));
+        }
+        if (typeof bar.offsetWidth === 'number') void bar.offsetWidth;
+        bar.classList.add('bar-animate-in');
+      });
+    }
+
+    animatePanelMetrics(panel);
+  }
 
   function closeModalDialog(modalEl, restoreFocus = true) {
     if (!modalEl || modalEl.getAttribute('hidden') !== null) return;
-    modalEl.setAttribute('hidden', '');
+    const prevTimer = modalCloseTimers.get(modalEl);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      modalCloseTimers.delete(modalEl);
+    }
+
     const idx = activeModals.findIndex(m => m.modalEl === modalEl);
     const entry = idx >= 0 ? activeModals.splice(idx, 1)[0] : null;
-    if (activeModals.length === 0 && document.body && document.body.style) {
-      document.body.style.overflow = '';
-    }
-    if (restoreFocus && entry && entry.triggerEl && typeof entry.triggerEl.focus === 'function') {
-      entry.triggerEl.focus();
+
+    const finalizeClose = () => {
+      modalCloseTimers.delete(modalEl);
+      if (modalEl.classList) modalEl.classList.remove('is-closing');
+      modalEl.setAttribute('hidden', '');
+      if (activeModals.length === 0 && document.body && document.body.style) {
+        document.body.style.overflow = '';
+      }
+      if (restoreFocus && entry && entry.triggerEl && typeof entry.triggerEl.focus === 'function') {
+        entry.triggerEl.focus();
+      }
+    };
+
+    if (restoreFocus && canAnimateFrame && modalEl.classList) {
+      modalEl.classList.add('is-closing');
+      const timerId = setTimeout(finalizeClose, 210);
+      modalCloseTimers.set(modalEl, timerId);
+    } else {
+      finalizeClose();
     }
   }
 
@@ -110,6 +478,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const alreadyActive = targetPanel.id === currentTabId && targetPanel.classList.contains('active');
     if (alreadyActive) {
       syncActiveTabControls(targetPanel.id);
+      if (!hasInitializedPanelAnimations) {
+        hasInitializedPanelAnimations = true;
+        triggerPanelAnimations(targetPanel, false);
+      }
       if (scrollOnSameTab) {
         window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
       }
@@ -142,9 +514,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 3. Highlight current nav button & segmented buttons
     syncActiveTabControls(targetPanel.id);
+    if (canAnimateFrame) {
+      requestAnimationFrame(updateAllSlidingPills);
+    } else {
+      updateAllSlidingPills();
+    }
+
+    // Trigger choreographed reveal, wave, bar, and counter animations for the target tab
+    hasInitializedPanelAnimations = true;
+    triggerPanelAnimations(targetPanel, animate);
 
     // 4. Scroll page smoothly to top (instant on initial non-animated load)
     window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
+    scheduleScrollUpdate();
 
     // 5. Update browser URL hash without duplicate history entries
     if (updateHash) {
@@ -194,6 +576,13 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('hashchange', () => handleHash(true));
   window.addEventListener('popstate', () => handleHash(true));
   handleHash(false);
+  setupCardPointerEffects();
+  setupClickRipples();
+  if (canAnimateFrame) {
+    requestAnimationFrame(updateAllSlidingPills);
+  } else {
+    updateAllSlidingPills();
+  }
 
   /**
    * Preloaded exact submission activity dates for Rohit_Adhikari (241 active days)
@@ -259,7 +648,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     for (let w = 0; w < totalWeeks; w++) {
       const col = document.createElement('div');
-      col.className = 'heat-col';
+      col.className = prefersReducedMotion ? 'heat-col' : 'heat-col wave-in';
+      if (col.style && typeof col.style.setProperty === 'function') {
+        col.style.setProperty('--col-idx', String(w));
+      }
 
       for (let d = 0; d < daysPerWeek; d++) {
         const cell = document.createElement('div');
@@ -360,13 +752,16 @@ document.addEventListener('DOMContentLoaded', () => {
     barContainer.replaceChildren();
     listContainer.replaceChildren();
 
-    entries.forEach(item => {
+    entries.forEach((item, idx) => {
       const pct = ((item.count / totalSubmissions) * 100).toFixed(1);
       const summary = `${pct}% (${item.count} submission${item.count === 1 ? '' : 's'})`;
 
       const barFill = document.createElement('div');
-      barFill.className = `lang-bar-fill ${item.key}`;
+      barFill.className = prefersReducedMotion ? `lang-bar-fill ${item.key}` : `lang-bar-fill ${item.key} bar-animate-in`;
       barFill.style.width = `${pct}%`;
+      if (barFill.style && typeof barFill.style.setProperty === 'function') {
+        barFill.style.setProperty('--bar-idx', String(idx));
+      }
       barFill.title = `${item.label}: ${summary}`;
       barContainer.appendChild(barFill);
 
@@ -676,9 +1071,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    filtered.forEach(p => {
+    filtered.forEach((p, idx) => {
       const row = document.createElement('a');
-      row.className = 'cf-problem-row';
+      row.className = !prefersReducedMotion && idx < 18 ? 'cf-problem-row cf-row-enter' : 'cf-problem-row';
+      if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
+        row.style.setProperty('--row-idx', String(idx));
+      }
       row.href = p.url;
       row.target = '_blank';
       row.rel = 'noopener noreferrer';
@@ -817,22 +1215,33 @@ document.addEventListener('DOMContentLoaded', () => {
       const areaCoords = `${points[0].x.toFixed(1)},${H - padY} ${lineCoords} ${points[points.length - 1].x.toFixed(1)},${H - padY}`;
 
       svg.appendChild(createSvgElement('polygon', {
+        class: 'cf-chart-area',
         points: areaCoords,
         fill: 'rgba(2, 132, 199, 0.10)'
       }));
-      svg.appendChild(createSvgElement('polyline', {
+      const polyline = createSvgElement('polyline', {
+        class: 'cf-chart-line',
         points: lineCoords,
         fill: 'none',
         stroke: '#0284c7',
         'stroke-width': '2.2',
         'stroke-linejoin': 'round',
         'stroke-linecap': 'round'
-      }));
+      });
+      let approxLen = 0;
+      for (let i = 1; i < points.length; i++) {
+        approxLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+      }
+      if (polyline.style && typeof polyline.style.setProperty === 'function') {
+        polyline.style.setProperty('--line-len', String(Math.max(120, Math.ceil(approxLen + 20))));
+      }
+      svg.appendChild(polyline);
     }
 
-    points.forEach(({ x, y, contest }) => {
+    points.forEach(({ x, y, contest }, idx) => {
       const deltaStr = contest.delta >= 0 ? `+${contest.delta}` : String(contest.delta);
       const circle = createSvgElement('circle', {
+        class: 'cf-chart-dot',
         cx: x.toFixed(1),
         cy: y.toFixed(1),
         r: '4',
@@ -840,8 +1249,12 @@ document.addEventListener('DOMContentLoaded', () => {
         stroke: '#ffffff',
         'stroke-width': '1.5'
       });
+      if (circle.style && typeof circle.style.setProperty === 'function') {
+        circle.style.setProperty('--dot-idx', String(Math.min(idx, 30)));
+      }
       const tip = createSvgElement('title');
-      tip.textContent = `#${contest.index} ${contest.contestName} · Rank #${contest.rank} · ${contest.oldRating} → ${contest.newRating} (${deltaStr})`;
+      const chartRankLabel = contest.rank > 0 ? `#${contest.rank}` : 'N/A';
+      tip.textContent = `#${contest.index} ${contest.contestName} · Rank ${chartRankLabel} · ${contest.oldRating} → ${contest.newRating} (${deltaStr})`;
       circle.appendChild(tip);
       svg.appendChild(circle);
     });
@@ -985,9 +1398,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    filtered.forEach(c => {
+    filtered.forEach((c, idx) => {
       const row = document.createElement('div');
-      row.className = 'cf-contest-row';
+      row.className = !prefersReducedMotion && idx < 18 ? 'cf-contest-row cf-row-enter' : 'cf-contest-row';
+      if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
+        row.style.setProperty('--row-idx', String(idx));
+      }
 
       const main = document.createElement('div');
       main.className = 'cf-contest-main';
@@ -1442,6 +1858,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function openModalDialog(modalEl, triggerEl, focusEl, getSyncState, renderFn) {
     if (!modalEl) return;
+    const prevTimer = modalCloseTimers.get(modalEl);
+    if (prevTimer) {
+      clearTimeout(prevTimer);
+      modalCloseTimers.delete(modalEl);
+    }
+    if (modalEl.classList) modalEl.classList.remove('is-closing');
     closeMobileMenu();
     modalEl.removeAttribute('hidden');
     if (document.body && document.body.style) {
