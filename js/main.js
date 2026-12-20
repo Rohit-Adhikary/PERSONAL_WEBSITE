@@ -1172,47 +1172,106 @@ document.addEventListener('DOMContentLoaded', () => {
     card.appendChild(head);
 
     const W = 640;
-    const H = 126;
-    const padX = 14;
-    const padY = 12;
-    const innerW = W - padX * 2;
-    const innerH = H - padY * 2;
+    const H = 146;
+    const padLeft = 42;
+    const padRight = 14;
+    const padTop = 12;
+    const padBottom = 12;
+    const innerW = W - padLeft - padRight;
+    const innerH = H - padTop - padBottom;
+    const plotRight = W - padRight;
+    const plotBottom = H - padBottom;
 
     const svg = createSvgElement('svg', {
       class: 'cf-rating-chart-svg',
       viewBox: `0 0 ${W} ${H}`,
       role: 'img',
-      'aria-label': 'Codeforces rating progression chart'
+      'aria-label': `Codeforces rating progression chart from ${minVal} to ${maxVal}`
     });
 
-    // Subtle horizontal tier reference guides visible inside the range
-    [1200, 1400, 1600, 1900].forEach(lvl => {
-      if (lvl > yMin && lvl < yMax) {
-        const y = padY + innerH - ((lvl - yMin) / spanY) * innerH;
-        const line = createSvgElement('line', {
-          x1: padX,
+    const ratingToY = (val) => padTop + innerH - ((val - yMin) / spanY) * innerH;
+
+    // Pick a clean rounded Y-axis step targeting ~4-6 readable labels
+    const candidateSteps = [100, 200, 250, 300, 400, 500, 1000];
+    const tickStep = candidateSteps.find(step => spanY / step <= 6) || 1000;
+    const tierThresholds = new Set([1200, 1400, 1600, 1900, 2100, 2400, 2600, 3000]);
+
+    const yTicks = [];
+    const firstTick = Math.ceil(yMin / tickStep) * tickStep;
+    for (let lvl = firstTick; lvl <= yMax; lvl += tickStep) {
+      yTicks.push({ val: lvl, y: ratingToY(lvl), isTier: tierThresholds.has(lvl) });
+    }
+
+    // Ensure visible Codeforces rank thresholds appear when they won't overlap existing labels
+    tierThresholds.forEach(lvl => {
+      if (lvl <= yMin || lvl >= yMax) return;
+      if (yTicks.some(t => t.val === lvl)) return;
+      const y = ratingToY(lvl);
+      const hasConflict = yTicks.some(t => Math.abs(t.y - y) < 16);
+      if (!hasConflict) {
+        yTicks.push({ val: lvl, y, isTier: true });
+      } else {
+        // Still draw the dashed tier threshold guide line even if its label is omitted
+        svg.appendChild(createSvgElement('line', {
+          x1: padLeft,
           y1: y.toFixed(1),
-          x2: W - padX,
+          x2: plotRight,
           y2: y.toFixed(1),
           stroke: '#cbd5e1',
           'stroke-width': '1',
           'stroke-dasharray': '4 4'
-        });
-        svg.appendChild(line);
+        }));
       }
+    });
+
+    yTicks.sort((a, b) => a.val - b.val);
+
+    // Subtle Y-axis spine line
+    svg.appendChild(createSvgElement('line', {
+      x1: padLeft,
+      y1: padTop,
+      x2: padLeft,
+      y2: plotBottom,
+      stroke: '#cbd5e1',
+      'stroke-width': '1'
+    }));
+
+    // Render horizontal gridlines and Y-axis rating labels
+    yTicks.forEach(tick => {
+      const yStr = tick.y.toFixed(1);
+      svg.appendChild(createSvgElement('line', {
+        x1: padLeft,
+        y1: yStr,
+        x2: plotRight,
+        y2: yStr,
+        stroke: tick.isTier ? '#cbd5e1' : '#e2e8f0',
+        'stroke-width': '1',
+        'stroke-dasharray': tick.isTier ? '4 4' : '2 4'
+      }));
+
+      const label = createSvgElement('text', {
+        class: tick.isTier ? 'cf-chart-axis-label is-tier' : 'cf-chart-axis-label',
+        x: padLeft - 7,
+        y: yStr,
+        dy: '0.35em',
+        'text-anchor': 'end',
+        fill: tick.isTier ? getCodeforcesRankTier(tick.val).hex : '#64748b'
+      });
+      label.textContent = String(tick.val);
+      svg.appendChild(label);
     });
 
     const points = contestsChronological.map((c, idx) => {
       const x = contestsChronological.length === 1
-        ? W / 2
-        : padX + (idx / (contestsChronological.length - 1)) * innerW;
-      const y = padY + innerH - ((c.newRating - yMin) / spanY) * innerH;
+        ? padLeft + innerW / 2
+        : padLeft + (idx / (contestsChronological.length - 1)) * innerW;
+      const y = ratingToY(c.newRating);
       return { x, y, contest: c };
     });
 
     if (points.length >= 2) {
       const lineCoords = points.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-      const areaCoords = `${points[0].x.toFixed(1)},${H - padY} ${lineCoords} ${points[points.length - 1].x.toFixed(1)},${H - padY}`;
+      const areaCoords = `${points[0].x.toFixed(1)},${plotBottom} ${lineCoords} ${points[points.length - 1].x.toFixed(1)},${plotBottom}`;
 
       svg.appendChild(createSvgElement('polygon', {
         class: 'cf-chart-area',
@@ -1294,8 +1353,8 @@ document.addEventListener('DOMContentLoaded', () => {
       onRetry: () => {
         syncCodeforcesLive();
         renderContestsModal();
-        const searchEl = document.getElementById('cf-contest-search');
-        if (searchEl) searchEl.focus();
+        const filterEl = document.getElementById('cf-contest-filter');
+        if (filterEl) filterEl.focus();
       }
     })) {
       return;
@@ -1359,23 +1418,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (chartCard) overviewEl.appendChild(chartCard);
     }
 
-    const searchInput = document.getElementById('cf-contest-search');
     const filterSelect = document.getElementById('cf-contest-filter');
     const sortSelect = document.getElementById('cf-contest-sort');
 
-    const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
     const filterKey = filterSelect ? filterSelect.value : 'all';
     const sortOrder = sortSelect ? sortSelect.value : 'recent';
     const filterFn = CONTEST_FILTERS[filterKey] || CONTEST_FILTERS.all;
 
-    const filtered = contestHistoryList.filter(c => {
-      if (!filterFn(c)) return false;
-      if (!query) return true;
-      return (
-        c.contestName.toLowerCase().includes(query) ||
-        String(c.contestId).includes(query)
-      );
-    });
+    const filtered = contestHistoryList.filter(c => filterFn(c));
 
     filtered.sort((a, b) => {
       if (sortOrder === 'rank-asc') return (a.rank || Infinity) - (b.rank || Infinity) || b.updatedAt - a.updatedAt;
@@ -1914,7 +1964,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (problemRatingFilter) problemRatingFilter.addEventListener('change', renderSolvedProblemsList);
   if (problemSortSelect) problemSortSelect.addEventListener('change', renderSolvedProblemsList);
 
-  const contestSearchInput = document.getElementById('cf-contest-search');
   const contestFilterSelect = document.getElementById('cf-contest-filter');
   const contestSortSelect = document.getElementById('cf-contest-sort');
 
@@ -1922,11 +1971,10 @@ document.addEventListener('DOMContentLoaded', () => {
     triggerEl: document.getElementById('cf-contests-trigger'),
     modalEl: document.getElementById('cf-contests-modal'),
     closeEl: document.getElementById('cf-contests-close'),
-    focusEl: contestSearchInput,
+    focusEl: contestFilterSelect,
     getSyncState: () => cfRatingSyncState,
     renderFn: renderContestsModal
   });
-  if (contestSearchInput) contestSearchInput.addEventListener('input', renderContestsModal);
   if (contestFilterSelect) contestFilterSelect.addEventListener('change', renderContestsModal);
   if (contestSortSelect) contestSortSelect.addEventListener('change', renderContestsModal);
 

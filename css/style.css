@@ -2820,6 +2820,10 @@ strong {
   background: #ffffff;
 }
 
+.cf-modal-controls.cf-modal-controls-two {
+  grid-template-columns: 1fr 1fr;
+}
+
 .cf-search-wrap {
   position: relative;
   display: flex;
@@ -3097,10 +3101,21 @@ strong {
 .cf-rating-chart-svg {
   width: 100%;
   height: auto;
-  aspect-ratio: 640 / 126;
-  max-height: 140px;
+  aspect-ratio: 640 / 146;
+  max-height: 164px;
   display: block;
   overflow: visible;
+}
+
+.cf-chart-axis-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.cf-chart-axis-label.is-tier {
+  font-weight: 700;
 }
 
 .cf-contests-items {
