@@ -36,8 +36,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <!-- Stylesheet (Cache Buster v51.0 - Interactive Codeforces submissions modal) -->
-  <link rel="stylesheet" href="css/style.css?v=51.0" />
+  <!-- Stylesheet (Cache Buster v52.0 - Interactive active days calendar modal) -->
+  <link rel="stylesheet" href="css/style.css?v=52.0" />
 </head>
 <body>
 
@@ -429,7 +429,7 @@
                 <span class="cf-metric-number" id="cf-stat-submissions">938</span>
                 <span class="cf-metric-label">Total Submissions</span>
               </button>
-              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-active-days-trigger" aria-haspopup="dialog" aria-controls="cf-submissions-modal" title="Click to view all submissions and active coding days">
+              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-active-days-trigger" aria-haspopup="dialog" aria-controls="cf-calendar-modal" title="Click to open interactive calendar and view submissions by date">
                 <span class="cf-metric-number" id="cf-stat-streak">241 Days</span>
                 <span class="cf-metric-label">Active Coding Days</span>
               </button>
@@ -1015,6 +1015,78 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=51.0"></script>
+  <!-- Codeforces Interactive Activity Calendar Modal -->
+  <div class="cf-modal-backdrop" id="cf-calendar-modal" role="dialog" aria-modal="true" aria-labelledby="cf-calendar-modal-title" hidden>
+    <div class="cf-modal-card cf-modal-card-calendar">
+      <div class="cf-modal-header">
+        <div>
+          <h3 id="cf-calendar-modal-title">Coding Activity Calendar</h3>
+          <p class="cf-modal-subtitle" id="cf-calendar-subtitle">Click any date on the calendar to view that day's submissions</p>
+        </div>
+        <button type="button" class="cf-modal-close" id="cf-calendar-close" aria-label="Close activity calendar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="cf-cal-layout">
+        <div class="cf-cal-pane">
+          <div class="cf-cal-nav">
+            <button type="button" class="cf-cal-nav-btn" id="cf-cal-prev" aria-label="Previous month">
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <span class="cf-cal-month-label" id="cf-cal-month-label">November 2026</span>
+            <button type="button" class="cf-cal-nav-btn" id="cf-cal-next" aria-label="Next month">
+              <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="cf-cal-month-bar">
+            <span id="cf-cal-month-meta">0 active days · 0 submissions</span>
+            <button type="button" class="cf-cal-jump-btn" id="cf-cal-latest">Latest Active</button>
+          </div>
+
+          <div class="cf-cal-weekdays" aria-hidden="true">
+            <span>Sun</span>
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
+          </div>
+
+          <div class="cf-cal-grid" id="cf-cal-grid" role="grid" aria-label="Monthly submission calendar"></div>
+
+          <div class="cf-cal-legend">
+            <span>Less</span>
+            <span class="legend-cell lvl-0"></span>
+            <span class="legend-cell lvl-1"></span>
+            <span class="legend-cell lvl-2"></span>
+            <span class="legend-cell lvl-3"></span>
+            <span class="legend-cell lvl-4"></span>
+            <span>More</span>
+          </div>
+        </div>
+
+        <div class="cf-cal-detail-pane">
+          <div class="cf-cal-detail-head">
+            <div>
+              <h4 id="cf-cal-selected-date">Select a date</h4>
+              <p class="cf-cal-detail-sub" id="cf-cal-selected-sub">Choose a date on the calendar to inspect submissions.</p>
+            </div>
+            <div class="cf-cal-filter-row" role="group" aria-label="Filter day submissions">
+              <button type="button" class="cf-cal-filter-pill is-active" data-cal-verdict="all" aria-pressed="true">All <span id="cf-cal-count-all">0</span></button>
+              <button type="button" class="cf-cal-filter-pill pill-ok" data-cal-verdict="ok" aria-pressed="false">Solved <span id="cf-cal-count-ok">0</span></button>
+              <button type="button" class="cf-cal-filter-pill pill-wrong" data-cal-verdict="wrong" aria-pressed="false">Wrong <span id="cf-cal-count-wrong">0</span></button>
+            </div>
+          </div>
+
+          <div class="cf-cal-day-list" id="cf-cal-day-submissions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/main.js?v=52.0"></script>
 </body>
 </html>

@@ -692,9 +692,14 @@ document.addEventListener('DOMContentLoaded', () => {
         cell.setAttribute(
           'title',
           count > 0
-            ? `${count} submission${count > 1 ? 's' : ''} on ${readableDate}`
+            ? `${count} submission${count > 1 ? 's' : ''} on ${readableDate} (click to view)`
             : `No submissions on ${readableDate}`
         );
+        if (count > 0) {
+          cell.addEventListener('click', () => {
+            openCalendarModalOnDate(isoDateKey, cell);
+          });
+        }
 
         col.appendChild(cell);
       }
@@ -907,6 +912,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let solvedProblemsList = [];
   let allSubmissionsList = [];
+  let submissionsByDate = new Map();
+  let cfLiveDateMap = null;
   let cfActiveDaysTotal = 0;
   let contestHistoryList = [];
   let cfStatusSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
@@ -915,6 +922,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let cfSyncInFlight = null;
   const SUBMISSION_PAGE_SIZE = 150;
   let submissionRenderLimit = SUBMISSION_PAGE_SIZE;
+  let calendarViewYear = 2026;
+  let calendarViewMonth = 10; // 0-indexed (10 = November)
+  let calendarSelectedDate = '2026-11-15';
+  let calendarVerdictFilter = 'all';
 
   function getCodeforcesProblemCode(problem) {
     if (!problem) return '';
@@ -1321,68 +1332,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     visibleSlice.forEach((s, idx) => {
-      const row = document.createElement('a');
-      const stateClass = s.isOk ? 'is-ok' : 'is-wrong';
-      row.className = !prefersReducedMotion && idx < 18
-        ? `cf-submission-row ${stateClass} cf-row-enter`
-        : `cf-submission-row ${stateClass}`;
-      if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
-        row.style.setProperty('--row-idx', String(idx));
-      }
-      row.href = s.url;
-      row.target = '_blank';
-      row.rel = 'noopener noreferrer';
-
-      const main = document.createElement('div');
-      main.className = 'cf-problem-main';
-
-      const titleLine = document.createElement('div');
-      titleLine.className = 'cf-problem-title-line';
-
-      const codeBadge = document.createElement('span');
-      codeBadge.className = 'cf-problem-code';
-      codeBadge.textContent = s.code;
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'cf-problem-name';
-      nameEl.textContent = s.name;
-
-      titleLine.appendChild(codeBadge);
-      titleLine.appendChild(nameEl);
-      main.appendChild(titleLine);
-
-      const subMeta = document.createElement('div');
-      subMeta.className = 'cf-submission-submeta';
-      const timeStr = formatSubmissionDateTime(s.submittedAt);
-      const metaParts = [s.language];
-      if (timeStr) metaParts.push(timeStr);
-      if (s.id > 0) metaParts.push(`#${s.id}`);
-      subMeta.textContent = metaParts.join(' · ');
-      main.appendChild(subMeta);
-
-      const right = document.createElement('div');
-      right.className = 'cf-submission-right';
-
-      const verdictBadge = document.createElement('span');
-      verdictBadge.className = `cf-verdict-pill ${s.verdictCls}`;
-      const icon = document.createElement('i');
-      icon.className = s.isOk ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark';
-      icon.setAttribute('aria-hidden', 'true');
-      verdictBadge.appendChild(icon);
-      verdictBadge.appendChild(document.createTextNode(s.verdictLabel));
-
-      const ratingBadge = document.createElement('span');
-      ratingBadge.className = s.rating !== null
-        ? `cf-problem-rating ${getCodeforcesRankClass(s.rating)}`
-        : 'cf-problem-rating';
-      ratingBadge.textContent = s.rating !== null ? String(s.rating) : 'Unrated';
-
-      right.appendChild(verdictBadge);
-      right.appendChild(ratingBadge);
-
-      row.appendChild(main);
-      row.appendChild(right);
-      listEl.appendChild(row);
+      listEl.appendChild(buildSubmissionRowElement(s, idx));
     });
 
     const remaining = filtered.length - visibleSlice.length;
@@ -1413,6 +1363,344 @@ document.addEventListener('DOMContentLoaded', () => {
       bar.appendChild(showAllBtn);
       listEl.appendChild(bar);
     }
+  }
+
+  function buildSubmissionRowElement(s, idx = 0) {
+    const row = document.createElement('a');
+    const stateClass = s.isOk ? 'is-ok' : 'is-wrong';
+    row.className = !prefersReducedMotion && idx < 18
+      ? `cf-submission-row ${stateClass} cf-row-enter`
+      : `cf-submission-row ${stateClass}`;
+    if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
+      row.style.setProperty('--row-idx', String(idx));
+    }
+    row.href = s.url;
+    row.target = '_blank';
+    row.rel = 'noopener noreferrer';
+
+    const main = document.createElement('div');
+    main.className = 'cf-problem-main';
+
+    const titleLine = document.createElement('div');
+    titleLine.className = 'cf-problem-title-line';
+
+    const codeBadge = document.createElement('span');
+    codeBadge.className = 'cf-problem-code';
+    codeBadge.textContent = s.code;
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'cf-problem-name';
+    nameEl.textContent = s.name;
+
+    titleLine.appendChild(codeBadge);
+    titleLine.appendChild(nameEl);
+    main.appendChild(titleLine);
+
+    const subMeta = document.createElement('div');
+    subMeta.className = 'cf-submission-submeta';
+    const timeStr = formatSubmissionDateTime(s.submittedAt);
+    const metaParts = [s.language];
+    if (timeStr) metaParts.push(timeStr);
+    if (s.id > 0) metaParts.push(`#${s.id}`);
+    subMeta.textContent = metaParts.join(' · ');
+    main.appendChild(subMeta);
+
+    const right = document.createElement('div');
+    right.className = 'cf-submission-right';
+
+    const verdictBadge = document.createElement('span');
+    verdictBadge.className = `cf-verdict-pill ${s.verdictCls}`;
+    const icon = document.createElement('i');
+    icon.className = s.isOk ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark';
+    icon.setAttribute('aria-hidden', 'true');
+    verdictBadge.appendChild(icon);
+    verdictBadge.appendChild(document.createTextNode(s.verdictLabel));
+
+    const ratingBadge = document.createElement('span');
+    ratingBadge.className = s.rating !== null
+      ? `cf-problem-rating ${getCodeforcesRankClass(s.rating)}`
+      : 'cf-problem-rating';
+    ratingBadge.textContent = s.rating !== null ? String(s.rating) : 'Unrated';
+
+    right.appendChild(verdictBadge);
+    right.appendChild(ratingBadge);
+
+    row.appendChild(main);
+    row.appendChild(right);
+    return row;
+  }
+
+  function getActiveCalendarDateMap() {
+    return cfLiveDateMap && Object.keys(cfLiveDateMap).length > 0
+      ? cfLiveDateMap
+      : CF_PRELOADED_DATES;
+  }
+
+  function getLatestActiveDateKey(dateMap) {
+    const validDates = Object.keys(dateMap || {})
+      .filter(key => parseLocalIsoDate(key) !== null)
+      .sort();
+    return validDates.length > 0 ? validDates[validDates.length - 1] : null;
+  }
+
+  function getDateIntensityLevel(count) {
+    if (count >= 9) return 4;
+    if (count >= 6) return 3;
+    if (count >= 3) return 2;
+    if (count >= 1) return 1;
+    return 0;
+  }
+
+  function formatReadableIsoDate(isoKey) {
+    const d = parseLocalIsoDate(isoKey);
+    if (!d) return isoKey || 'Select a date';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  }
+
+  function renderCalendarDaySubmissions() {
+    const dateHeadingEl = document.getElementById('cf-cal-selected-date');
+    const dateSubEl = document.getElementById('cf-cal-selected-sub');
+    const listEl = document.getElementById('cf-cal-day-submissions');
+    const countAllEl = document.getElementById('cf-cal-count-all');
+    const countOkEl = document.getElementById('cf-cal-count-ok');
+    const countWrongEl = document.getElementById('cf-cal-count-wrong');
+    if (!listEl) return;
+
+    listEl.replaceChildren();
+
+    const dateMap = getActiveCalendarDateMap();
+    const expectedCount = Object.prototype.hasOwnProperty.call(dateMap, calendarSelectedDate)
+      ? Math.max(0, Math.floor(Number(dateMap[calendarSelectedDate]) || 0))
+      : 0;
+
+    if (dateHeadingEl) {
+      dateHeadingEl.textContent = formatReadableIsoDate(calendarSelectedDate);
+    }
+
+    document.querySelectorAll('.cf-cal-filter-pill[data-cal-verdict]').forEach(pill => {
+      const active = pill.getAttribute('data-cal-verdict') === calendarVerdictFilter;
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    if (renderApiModalState({
+      syncState: cfStatusSyncState,
+      hasData: allSubmissionsList.length > 0,
+      listEl,
+      countEl: dateSubEl,
+      loadingText: expectedCount > 0
+        ? `Loading ${expectedCount} submission${expectedCount === 1 ? '' : 's'} for ${formatReadableIsoDate(calendarSelectedDate)}...`
+        : 'Loading submissions from Codeforces...',
+      countLoadingText: expectedCount > 0
+        ? `${expectedCount} submission${expectedCount === 1 ? '' : 's'} recorded · Fetching details...`
+        : 'Fetching submission history...',
+      emptyNoun: 'submissions',
+      onRetry: () => {
+        syncCodeforcesLive();
+        renderCalendarModal();
+      }
+    })) {
+      if (countAllEl) countAllEl.textContent = String(expectedCount);
+      if (countOkEl) countOkEl.textContent = '0';
+      if (countWrongEl) countWrongEl.textContent = '0';
+      return;
+    }
+
+    const daySubs = (submissionsByDate.get(calendarSelectedDate) || [])
+      .slice()
+      .sort((a, b) => b.submittedAt - a.submittedAt || b.id - a.id);
+
+    let okCount = 0;
+    for (const s of daySubs) {
+      if (s.isOk) okCount++;
+    }
+    const wrongCount = daySubs.length - okCount;
+
+    if (countAllEl) countAllEl.textContent = String(daySubs.length);
+    if (countOkEl) countOkEl.textContent = String(okCount);
+    if (countWrongEl) countWrongEl.textContent = String(wrongCount);
+
+    if (dateSubEl) {
+      dateSubEl.textContent = daySubs.length === 0
+        ? 'No submissions recorded on this date.'
+        : `${daySubs.length} submission${daySubs.length === 1 ? '' : 's'} · ${okCount} solved · ${wrongCount} wrong/other`;
+    }
+
+    if (daySubs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      const msg = document.createElement('p');
+      msg.textContent = 'No submissions on this date.';
+      empty.appendChild(msg);
+      const latestKey = getLatestActiveDateKey(dateMap);
+      if (latestKey && latestKey !== calendarSelectedDate) {
+        const jumpBtn = document.createElement('button');
+        jumpBtn.type = 'button';
+        jumpBtn.className = 'cf-retry-btn';
+        jumpBtn.textContent = `Jump to ${formatReadableIsoDate(latestKey)}`;
+        jumpBtn.addEventListener('click', () => {
+          selectCalendarDate(latestKey);
+        });
+        empty.appendChild(jumpBtn);
+      }
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const filtered = daySubs.filter(s => {
+      if (calendarVerdictFilter === 'ok') return s.isOk;
+      if (calendarVerdictFilter === 'wrong') return !s.isOk;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = `No ${calendarVerdictFilter === 'ok' ? 'solved' : 'wrong'} submissions on this date.`;
+      listEl.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((s, idx) => {
+      listEl.appendChild(buildSubmissionRowElement(s, idx));
+    });
+  }
+
+  function selectCalendarDate(isoKey) {
+    const parsed = parseLocalIsoDate(isoKey);
+    if (!parsed) return;
+    calendarSelectedDate = isoKey;
+    calendarViewYear = parsed.getFullYear();
+    calendarViewMonth = parsed.getMonth();
+    calendarVerdictFilter = 'all';
+    renderCalendarModal();
+  }
+
+  function renderCalendarModal() {
+    const gridEl = document.getElementById('cf-cal-grid');
+    const monthLabelEl = document.getElementById('cf-cal-month-label');
+    const monthMetaEl = document.getElementById('cf-cal-month-meta');
+    const subtitleEl = document.getElementById('cf-calendar-subtitle');
+    if (!gridEl) return;
+
+    const fullMonths = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const dateMap = getActiveCalendarDateMap();
+    const totalActiveDays = Object.keys(dateMap).filter(k => parseLocalIsoDate(k) !== null && Number(dateMap[k]) > 0).length;
+    if (subtitleEl) {
+      subtitleEl.textContent = `${cfActiveDaysTotal || totalActiveDays} active coding days · Click any date to inspect its submissions`;
+    }
+
+    if (monthLabelEl) {
+      monthLabelEl.textContent = `${fullMonths[calendarViewMonth]} ${calendarViewYear}`;
+    }
+
+    const firstOfMonth = new Date(calendarViewYear, calendarViewMonth, 1);
+    const startWeekday = firstOfMonth.getDay();
+    const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+
+    gridEl.replaceChildren();
+
+    for (let i = 0; i < startWeekday; i++) {
+      const spacer = document.createElement('div');
+      spacer.className = 'cf-cal-empty';
+      spacer.setAttribute('aria-hidden', 'true');
+      gridEl.appendChild(spacer);
+    }
+
+    let monthActiveDays = 0;
+    let monthTotalSubs = 0;
+    const mm = String(calendarViewMonth + 1).padStart(2, '0');
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dd = String(day).padStart(2, '0');
+      const isoKey = `${calendarViewYear}-${mm}-${dd}`;
+      const rawCount = Object.prototype.hasOwnProperty.call(dateMap, isoKey)
+        ? Number(dateMap[isoKey])
+        : 0;
+      const count = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+      if (count > 0) {
+        monthActiveDays++;
+        monthTotalSubs += count;
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const lvl = getDateIntensityLevel(count);
+      const isSelected = isoKey === calendarSelectedDate;
+      btn.className = `cf-cal-day lvl-${lvl}${isSelected ? ' is-selected' : ''}`;
+      btn.setAttribute('data-date', isoKey);
+      btn.setAttribute('data-count', String(count));
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.setAttribute(
+        'aria-label',
+        `${formatReadableIsoDate(isoKey)}: ${count} submission${count === 1 ? '' : 's'}`
+      );
+      btn.setAttribute(
+        'title',
+        count > 0
+          ? `${count} submission${count === 1 ? '' : 's'} on ${formatReadableIsoDate(isoKey)}`
+          : `No submissions on ${formatReadableIsoDate(isoKey)}`
+      );
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'cf-cal-day-num';
+      numSpan.textContent = String(day);
+      btn.appendChild(numSpan);
+
+      if (count > 0) {
+        const countSpan = document.createElement('span');
+        countSpan.className = 'cf-cal-day-count';
+        countSpan.textContent = String(count);
+        btn.appendChild(countSpan);
+      }
+
+      btn.addEventListener('click', () => {
+        calendarSelectedDate = isoKey;
+        calendarVerdictFilter = 'all';
+        gridEl.querySelectorAll('.cf-cal-day').forEach(cell => {
+          const active = cell.getAttribute('data-date') === isoKey;
+          cell.classList.toggle('is-selected', active);
+          cell.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        renderCalendarDaySubmissions();
+      });
+
+      gridEl.appendChild(btn);
+    }
+
+    if (monthMetaEl) {
+      monthMetaEl.textContent = `${monthActiveDays} active day${monthActiveDays === 1 ? '' : 's'} · ${monthTotalSubs} submission${monthTotalSubs === 1 ? '' : 's'}`;
+    }
+
+    renderCalendarDaySubmissions();
+  }
+
+  function openCalendarModalOnDate(isoKey = null, triggerEl = null) {
+    const calendarModalEl = document.getElementById('cf-calendar-modal');
+    if (!calendarModalEl) return;
+    const dateMap = getActiveCalendarDateMap();
+    const targetKey = (isoKey && parseLocalIsoDate(isoKey))
+      ? isoKey
+      : (getLatestActiveDateKey(dateMap) || calendarSelectedDate);
+    const parsed = parseLocalIsoDate(targetKey);
+    if (parsed) {
+      calendarSelectedDate = targetKey;
+      calendarViewYear = parsed.getFullYear();
+      calendarViewMonth = parsed.getMonth();
+    }
+    calendarVerdictFilter = 'all';
+    openModalDialog(
+      calendarModalEl,
+      triggerEl || document.getElementById('cf-active-days-trigger'),
+      document.getElementById('cf-cal-prev'),
+      () => cfStatusSyncState,
+      renderCalendarModal
+    );
   }
 
   function createSvgElement(tag, attrs = {}) {
@@ -2001,12 +2289,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const ts = Number(sub.creationTimeSeconds);
                 const validDate = Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null;
                 const hasValidTimestamp = validDate !== null && !Number.isNaN(validDate.getTime());
+                let dateKey = '';
                 if (hasValidTimestamp) {
                   const y = validDate.getFullYear();
                   const m = String(validDate.getMonth() + 1).padStart(2, '0');
                   const dayNum = String(validDate.getDate()).padStart(2, '0');
-                  const dKey = `${y}-${m}-${dayNum}`;
-                  liveDateMap[dKey] = (liveDateMap[dKey] || 0) + 1;
+                  dateKey = `${y}-${m}-${dayNum}`;
+                  liveDateMap[dateKey] = (liveDateMap[dateKey] || 0) + 1;
                 }
 
                 const lang = typeof sub.programmingLanguage === 'string' && sub.programmingLanguage
@@ -2037,6 +2326,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   rating: safeRating,
                   language: catLang,
                   submittedAt: safeTs,
+                  dateKey,
                   isOk: verdictInfo.isOk,
                   verdictGroup: verdictInfo.group,
                   verdictLabel: verdictInfo.label,
@@ -2069,6 +2359,16 @@ document.addEventListener('DOMContentLoaded', () => {
               });
 
               allSubmissionsList = parsedSubmissions.sort((a, b) => b.submittedAt - a.submittedAt || b.id - a.id);
+              const byDateMap = new Map();
+              allSubmissionsList.forEach(item => {
+                if (!item.dateKey) return;
+                if (!byDateMap.has(item.dateKey)) {
+                  byDateMap.set(item.dateKey, []);
+                }
+                byDateMap.get(item.dateKey).push(item);
+              });
+              submissionsByDate = byDateMap;
+              cfLiveDateMap = liveDateMap;
               solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
               cfStatusSyncState = 'loaded';
 
@@ -2144,6 +2444,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const submissionsModalEl = document.getElementById('cf-submissions-modal');
       if (submissionsModalEl && submissionsModalEl.getAttribute('hidden') === null) {
         renderSubmissionsModal(false);
+      }
+      const calendarModalEl = document.getElementById('cf-calendar-modal');
+      if (calendarModalEl && calendarModalEl.getAttribute('hidden') === null) {
+        renderCalendarModal();
       }
     })();
 
@@ -2312,12 +2616,60 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const submissionsTrigger = document.getElementById('cf-submissions-trigger');
   const activeDaysTrigger = document.getElementById('cf-active-days-trigger');
+  const calendarModalEl = document.getElementById('cf-calendar-modal');
+  const calendarCloseBtn = document.getElementById('cf-calendar-close');
+  const calPrevBtn = document.getElementById('cf-cal-prev');
+  const calNextBtn = document.getElementById('cf-cal-next');
+  const calLatestBtn = document.getElementById('cf-cal-latest');
+
   if (submissionsTrigger && submissionsModalEl) {
     submissionsTrigger.addEventListener('click', () => openSubmissions(submissionsTrigger));
   }
-  if (activeDaysTrigger && submissionsModalEl) {
-    activeDaysTrigger.addEventListener('click', () => openSubmissions(activeDaysTrigger));
+  if (activeDaysTrigger && calendarModalEl) {
+    activeDaysTrigger.addEventListener('click', () => openCalendarModalOnDate(null, activeDaysTrigger));
   }
+  if (calendarModalEl) {
+    calendarModalEl.addEventListener('click', (e) => {
+      if (e.target === calendarModalEl) {
+        closeModalDialog(calendarModalEl);
+      }
+    });
+  }
+  if (calendarCloseBtn && calendarModalEl) {
+    calendarCloseBtn.addEventListener('click', () => closeModalDialog(calendarModalEl));
+  }
+  if (calPrevBtn) {
+    calPrevBtn.addEventListener('click', () => {
+      calendarViewMonth -= 1;
+      if (calendarViewMonth < 0) {
+        calendarViewMonth = 11;
+        calendarViewYear -= 1;
+      }
+      renderCalendarModal();
+    });
+  }
+  if (calNextBtn) {
+    calNextBtn.addEventListener('click', () => {
+      calendarViewMonth += 1;
+      if (calendarViewMonth > 11) {
+        calendarViewMonth = 0;
+        calendarViewYear += 1;
+      }
+      renderCalendarModal();
+    });
+  }
+  if (calLatestBtn) {
+    calLatestBtn.addEventListener('click', () => {
+      const latestKey = getLatestActiveDateKey(getActiveCalendarDateMap());
+      if (latestKey) selectCalendarDate(latestKey);
+    });
+  }
+  document.querySelectorAll('.cf-cal-filter-pill[data-cal-verdict]').forEach(pill => {
+    pill.addEventListener('click', () => {
+      calendarVerdictFilter = pill.getAttribute('data-cal-verdict') || 'all';
+      renderCalendarDaySubmissions();
+    });
+  });
   if (submissionsModalEl) {
     submissionsModalEl.addEventListener('click', (e) => {
       if (e.target === submissionsModalEl) {
