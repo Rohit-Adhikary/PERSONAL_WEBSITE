@@ -3304,12 +3304,37 @@ strong {
   background: #ffffff;
   border: 1.5px solid #e2e8f0;
   border-radius: var(--radius-md);
-  transition: border-color var(--transition-fast), background var(--transition-fast);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.cf-contest-row:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+.cf-contest-row:hover,
+.cf-contest-row:focus-visible {
+  background: #f0f9ff;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.09);
+  outline: none;
+}
+
+.cf-contest-row:hover .cf-contest-name,
+.cf-contest-row:focus-visible .cf-contest-name {
+  color: #0369a1;
+}
+
+.cf-contest-ext-icon {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  transition: color var(--transition-fast), transform var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.cf-contest-row:hover .cf-contest-ext-icon,
+.cf-contest-row:focus-visible .cf-contest-ext-icon {
+  color: #0284c7;
+  transform: translate(1px, -1px);
 }
 
 .cf-contest-main {
@@ -4939,6 +4964,13 @@ body.animations-ready .skill-group.is-visible .skill-list li {
 .cf-chart-dot:hover {
   r: 6.2px;
   stroke-width: 2.2px;
+}
+
+.cf-chart-dot:focus-visible {
+  r: 6.2px;
+  stroke: #0284c7;
+  stroke-width: 2.5px;
+  outline: none;
 }
 
 @keyframes chartDotPop {

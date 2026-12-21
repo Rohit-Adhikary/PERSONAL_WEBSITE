@@ -1241,6 +1241,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${prefix} ${idx}`.trim();
   }
 
+  function getCodeforcesContestUrl(contest) {
+    if (!contest || typeof contest !== 'object') return 'https://codeforces.com/contests';
+    const cid = Number(contest.contestId);
+    if (Number.isInteger(cid) && cid > 0) {
+      const section = cid >= 100000 ? 'gym' : 'contest';
+      return `https://codeforces.com/${section}/${cid}`;
+    }
+    return 'https://codeforces.com/contests';
+  }
+
   function getCodeforcesProblemUrl(problem) {
     if (!problem) return 'https://codeforces.com/problemset';
     const idx = typeof problem.index === 'string' ? problem.index.trim() : '';
@@ -2254,6 +2264,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     points.forEach(({ x, y, contest }, idx) => {
       const deltaStr = contest.delta >= 0 ? `+${contest.delta}` : String(contest.delta);
+      const contestUrl = getCodeforcesContestUrl(contest);
       const circle = createSvgElement('circle', {
         class: 'cf-chart-dot',
         cx: x.toFixed(1),
@@ -2261,14 +2272,29 @@ document.addEventListener('DOMContentLoaded', () => {
         r: '4',
         fill: getCodeforcesRankTier(contest.newRating).hex,
         stroke: '#ffffff',
-        'stroke-width': '1.5'
+        'stroke-width': '1.5',
+        role: 'link',
+        tabindex: '0',
+        'aria-label': `Open ${contest.contestName} on Codeforces`
       });
       if (circle.style && typeof circle.style.setProperty === 'function') {
         circle.style.setProperty('--dot-idx', String(Math.min(idx, 30)));
       }
+      const openContest = () => {
+        if (typeof window.open === 'function') {
+          window.open(contestUrl, '_blank', 'noopener,noreferrer');
+        }
+      };
+      circle.addEventListener('click', openContest);
+      circle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openContest();
+        }
+      });
       const tip = createSvgElement('title');
       const chartRankLabel = contest.rank > 0 ? `#${contest.rank}` : 'N/A';
-      tip.textContent = `#${contest.index} ${contest.contestName} · Rank ${chartRankLabel} · ${contest.oldRating} → ${contest.newRating} (${deltaStr})`;
+      tip.textContent = `#${contest.index} ${contest.contestName} · Rank ${chartRankLabel} · ${contest.oldRating} → ${contest.newRating} (${deltaStr}) — click to open contest`;
       circle.appendChild(tip);
       svg.appendChild(circle);
     });
@@ -2338,7 +2364,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const peakRatingVal = Number.isFinite(peakRating) ? peakRating : 0;
 
     if (subtitleEl) {
-      subtitleEl.textContent = `${totalContests} rated contests · Best rank ${bestRankLabel} · Peak rating ${peakRatingVal}`;
+      subtitleEl.textContent = `${totalContests} rated contests · Best rank ${bestRankLabel} · Peak rating ${peakRatingVal} · Click any contest to open on Codeforces`;
     }
 
     if (overviewEl) {
@@ -2404,8 +2430,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     filtered.forEach((c, idx) => {
-      const row = document.createElement('div');
+      const row = document.createElement('a');
       row.className = !prefersReducedMotion && idx < 18 ? 'cf-contest-row cf-row-enter' : 'cf-contest-row';
+      row.href = getCodeforcesContestUrl(c);
+      row.target = '_blank';
+      row.rel = 'noopener noreferrer';
+      row.setAttribute('aria-label', `Open ${c.contestName} on Codeforces`);
       if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
         row.style.setProperty('--row-idx', String(idx));
       }
@@ -2459,9 +2489,14 @@ document.addEventListener('DOMContentLoaded', () => {
       ratingPill.appendChild(arrowSpan);
       ratingPill.appendChild(newSpan);
 
+      const extIcon = document.createElement('i');
+      extIcon.className = 'fa-solid fa-arrow-up-right-from-square cf-contest-ext-icon';
+      extIcon.setAttribute('aria-hidden', 'true');
+
       right.appendChild(rankPill);
       right.appendChild(deltaPill);
       right.appendChild(ratingPill);
+      right.appendChild(extIcon);
 
       row.appendChild(main);
       row.appendChild(right);
