@@ -36,8 +36,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <!-- Stylesheet (Cache Buster v52.0 - Interactive active days calendar modal) -->
-  <link rel="stylesheet" href="css/style.css?v=52.0" />
+  <!-- Stylesheet (Cache Buster v54.0 - Distinct max & current rating boxes) -->
+  <link rel="stylesheet" href="css/style.css?v=54.0" />
 </head>
 <body>
 
@@ -404,13 +404,13 @@
 
               <div class="cf-rating-tags">
                 <span class="cf-rank-badge rank-pupil" id="cf-rank-badge"><i class="fa-solid fa-award"></i> <span id="cf-rank-title">Pupil</span></span>
-                <div class="cf-rating-box rank-pupil" id="cf-max-rating-box">
+                <div class="cf-rating-box is-max rank-pupil" id="cf-max-rating-box">
                   <span class="cf-rating-val" id="cf-max-rating">1276</span>
-                  <span class="cf-rating-lbl">Max Rating</span>
+                  <span class="cf-rating-lbl"><i class="fa-solid fa-crown" aria-hidden="true"></i> Max Rating</span>
                 </div>
-                <div class="cf-rating-box rank-pupil" id="cf-current-rating-box">
+                <div class="cf-rating-box is-current rank-pupil" id="cf-current-rating-box">
                   <span class="cf-rating-val" id="cf-current-rating">1276</span>
-                  <span class="cf-rating-lbl">Current Rating</span>
+                  <span class="cf-rating-lbl"><span class="cf-rating-live-dot" aria-hidden="true"></span> Current Rating</span>
                 </div>
               </div>
             </div>
@@ -1087,6 +1087,6 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=53.0"></script>
+  <script src="js/main.js?v=54.0"></script>
 </body>
 </html>

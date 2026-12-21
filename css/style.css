@@ -1263,11 +1263,58 @@ strong {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   background: var(--cf-tier-bg, #f8fafc);
   border: 1.5px solid var(--cf-tier-border, #e2e8f0);
   padding: 0.45rem 0.95rem;
   border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
+  transition: transform 0.24s var(--ease-spring), box-shadow 0.24s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.cf-rating-box.is-max {
+  background: var(--cf-tier-bg, #f8fafc);
+  border: 1.5px solid var(--cf-tier-border, #cbd5e1);
+  border-top: 3px solid var(--cf-tier-color, #0f172a);
+  border-radius: var(--radius-md);
+  padding: 0.42rem 1rem 0.46rem 1rem;
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--cf-tier-color, #0f172a) 32%, transparent);
+}
+
+.cf-rating-box.is-max:hover {
+  transform: translateY(-2px);
+}
+
+.cf-rating-box.is-max .cf-rating-lbl i {
+  font-size: 0.66rem;
+  color: var(--cf-tier-color, #0f172a);
+}
+
+.cf-rating-box.is-current {
+  background: #ffffff;
+  border: 1.5px solid var(--cf-tier-border, #cbd5e1);
+  border-radius: var(--radius-md);
+  padding: 0.48rem 1rem;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.cf-rating-box.is-current:hover {
+  transform: translateY(-2px);
+  border-color: var(--cf-tier-color, #0f172a);
+}
+
+.cf-rating-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--cf-tier-color, #15803d);
+  flex-shrink: 0;
+  animation: cfRatingPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes cfRatingPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.75; }
+  50% { transform: scale(1.25); opacity: 1; }
 }
 
 .cf-rating-val {
@@ -1279,11 +1326,15 @@ strong {
 }
 
 .cf-rating-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
   font-size: 0.72rem;
   color: var(--cf-tier-sub, #64748b);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 700;
+  margin-top: 0.12rem;
 }
 
 .cf-metrics-grid {

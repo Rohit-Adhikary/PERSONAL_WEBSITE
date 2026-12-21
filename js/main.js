@@ -2213,7 +2213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (maxRatingEl && u.maxRating !== undefined && Number.isFinite(maxRatingNum)) {
               maxRatingEl.textContent = String(maxRatingNum);
               if (maxRatingBox) {
-                maxRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(maxRatingNum)}`;
+                maxRatingBox.className = `cf-rating-box is-max ${getCodeforcesRankClass(maxRatingNum)}`;
               }
             }
 
@@ -2223,7 +2223,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currRatingEl && u.rating !== undefined && Number.isFinite(currRatingNum)) {
               currRatingEl.textContent = String(currRatingNum);
               if (currRatingBox) {
-                currRatingBox.className = `cf-rating-box ${getCodeforcesRankClass(currRatingNum)}`;
+                currRatingBox.className = `cf-rating-box is-current ${getCodeforcesRankClass(currRatingNum)}`;
               }
             }
 
