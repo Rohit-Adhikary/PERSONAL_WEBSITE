@@ -732,6 +732,81 @@ document.addEventListener('DOMContentLoaded', () => {
     return { key: 'other', label: 'Other Languages' };
   }
 
+  const CF_LANGUAGE_LABELS = {
+    cpp: 'C++',
+    c: 'GNU C11',
+    java: 'Java 21',
+    python: 'PyPy 3 / Python',
+    other: 'Other Languages'
+  };
+
+  const CF_TOPIC_BUCKETS = [
+    { key: 'graphs', label: 'Graphs & Trees (BFS, DFS, Dijkstra)', tags: ['graphs', 'trees', 'dfs and similar', 'shortest paths', 'dsu'] },
+    { key: 'dp', label: 'Dynamic Programming & Memoization', tags: ['dp'] },
+    { key: 'number-theory', label: 'Number Theory & Combinatorics', tags: ['number theory', 'combinatorics'] },
+    { key: 'greedy', label: 'Greedy Algorithms & Constructive', tags: ['greedy', 'constructive algorithms'] },
+    { key: 'binary-search', label: 'Binary Search & Two Pointers', tags: ['binary search', 'two pointers'] }
+  ];
+
+  function matchesTopicBucket(problem, topicKey) {
+    if (!topicKey || topicKey === 'all') return true;
+    const bucket = CF_TOPIC_BUCKETS.find(b => b.key === topicKey);
+    if (!bucket || !problem || !Array.isArray(problem.tags)) return false;
+    return problem.tags.some(tag => bucket.tags.includes(String(tag).toLowerCase()));
+  }
+
+  function renderCodeforcesTopics(problems) {
+    const container = document.getElementById('cf-topic-bars');
+    if (!container || !Array.isArray(problems) || problems.length === 0) return;
+
+    const counts = CF_TOPIC_BUCKETS.map(bucket => ({
+      ...bucket,
+      count: problems.filter(p => matchesTopicBucket(p, bucket.key)).length
+    }));
+    const maxCount = Math.max(1, ...counts.map(item => item.count));
+
+    container.replaceChildren();
+    counts.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'topic-row topic-row-clickable';
+      btn.setAttribute('data-topic-key', item.key);
+      btn.setAttribute('title', `Click to view ${item.count} solved ${item.label} problem${item.count === 1 ? '' : 's'}`);
+
+      const meta = document.createElement('span');
+      meta.className = 'topic-meta';
+
+      const labelEl = document.createElement('span');
+      labelEl.textContent = item.label;
+
+      const countEl = document.createElement('strong');
+      countEl.textContent = `${item.count} Solved`;
+
+      meta.appendChild(labelEl);
+      meta.appendChild(countEl);
+
+      const track = document.createElement('span');
+      track.className = 'bar-track';
+
+      const fill = document.createElement('span');
+      const pct = item.count > 0 ? Math.max(6, Math.round((item.count / maxCount) * 90)) : 0;
+      fill.className = prefersReducedMotion ? 'bar-fill' : 'bar-fill bar-animate-in';
+      fill.style.width = `${pct}%`;
+      if (fill.style && typeof fill.style.setProperty === 'function') {
+        fill.style.setProperty('--bar-idx', String(idx));
+      }
+
+      track.appendChild(fill);
+      btn.appendChild(meta);
+      btn.appendChild(track);
+      btn.addEventListener('click', () => {
+        openProblemsForTopic(item.key, btn);
+      });
+
+      container.appendChild(btn);
+    });
+  }
+
   function renderCodeforcesLanguages(langMap, totalSubmissions) {
     const barContainer = document.getElementById('cf-lang-bar-container');
     const listContainer = document.getElementById('cf-lang-list');
@@ -763,17 +838,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const barFill = document.createElement('div');
       barFill.className = prefersReducedMotion ? `lang-bar-fill ${item.key}` : `lang-bar-fill ${item.key} bar-animate-in`;
+      barFill.setAttribute('data-lang-key', item.key);
+      barFill.setAttribute('role', 'button');
+      barFill.setAttribute('tabindex', '0');
+      barFill.setAttribute('aria-label', `View ${item.label} submissions`);
       barFill.style.width = `${pct}%`;
       if (barFill.style && typeof barFill.style.setProperty === 'function') {
         barFill.style.setProperty('--bar-idx', String(idx));
       }
-      barFill.title = `${item.label}: ${summary}`;
+      barFill.title = `${item.label}: ${summary} — click to view`;
+      barFill.addEventListener('click', () => {
+        openSubmissionsForLanguage(item.key, barFill);
+      });
+      barFill.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSubmissionsForLanguage(item.key, barFill);
+        }
+      });
       barContainer.appendChild(barFill);
 
-      const row = document.createElement('div');
-      row.className = 'lang-item';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'lang-item lang-item-clickable';
+      row.setAttribute('data-lang-key', item.key);
+      row.setAttribute('title', `Click to view ${item.count} ${item.label} submission${item.count === 1 ? '' : 's'}`);
 
-      const info = document.createElement('div');
+      const info = document.createElement('span');
       info.className = 'lang-info';
 
       const dot = document.createElement('span');
@@ -791,6 +882,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       row.appendChild(info);
       row.appendChild(pctEl);
+      row.addEventListener('click', () => {
+        openSubmissionsForLanguage(item.key, row);
+      });
       listContainer.appendChild(row);
     });
   }
@@ -922,6 +1016,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let cfSyncInFlight = null;
   const SUBMISSION_PAGE_SIZE = 150;
   let submissionRenderLimit = SUBMISSION_PAGE_SIZE;
+  let submissionLanguageFilter = 'all';
+  let problemTopicFilter = 'all';
   let calendarViewYear = 2026;
   let calendarViewMonth = 10; // 0-indexed (10 = November)
   let calendarSelectedDate = '2026-11-15';
@@ -1068,7 +1164,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const listEl = document.getElementById('cf-problems-list');
     const countEl = document.getElementById('cf-problem-match-count');
     const subtitleEl = document.getElementById('cf-problems-subtitle');
+    const titleEl = document.getElementById('cf-problems-modal-title');
+    const topicBannerEl = document.getElementById('cf-prob-topic-banner');
+    const topicChipEl = document.getElementById('cf-prob-topic-chip');
     if (!listEl) return;
+
+    const activeTopic = problemTopicFilter !== 'all'
+      ? CF_TOPIC_BUCKETS.find(b => b.key === problemTopicFilter) || null
+      : null;
+
+    if (titleEl) {
+      titleEl.textContent = activeTopic
+        ? `${activeTopic.label.split('(')[0].trim()} — Solved Problems`
+        : 'Solved Codeforces Problems';
+    }
+    if (topicBannerEl && topicChipEl) {
+      if (activeTopic) {
+        topicChipEl.textContent = `Topic: ${activeTopic.label}`;
+        topicBannerEl.removeAttribute('hidden');
+      } else {
+        topicBannerEl.setAttribute('hidden', '');
+      }
+    }
 
     listEl.replaceChildren();
 
@@ -1098,15 +1215,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const ratingBucket = ratingSelect ? ratingSelect.value : 'all';
     const sortOrder = sortSelect ? sortSelect.value : 'recent';
 
+    const topicScoped = activeTopic
+      ? solvedProblemsList.filter(p => matchesTopicBucket(p, activeTopic.key))
+      : solvedProblemsList;
+
     if (subtitleEl && solvedProblemsList.length > 0) {
-      const publicTotal = solvedProblemsList.length;
-      const grandTotal = publicTotal + CF_PRIVATE_SOLVED_OFFSET;
-      subtitleEl.textContent = CF_PRIVATE_SOLVED_OFFSET > 0
-        ? `${publicTotal} public solved problems (+${CF_PRIVATE_SOLVED_OFFSET} private group = ${grandTotal} total) · Click any problem to view it on Codeforces`
-        : `${publicTotal} solved problems · Click any problem to view it on Codeforces`;
+      if (activeTopic) {
+        subtitleEl.textContent = `${topicScoped.length} solved problem${topicScoped.length === 1 ? '' : 's'} in ${activeTopic.label} · Click any problem to view it on Codeforces`;
+      } else {
+        const publicTotal = solvedProblemsList.length;
+        const grandTotal = publicTotal + CF_PRIVATE_SOLVED_OFFSET;
+        subtitleEl.textContent = CF_PRIVATE_SOLVED_OFFSET > 0
+          ? `${publicTotal} public solved problems (+${CF_PRIVATE_SOLVED_OFFSET} private group = ${grandTotal} total) · Click any problem to view it on Codeforces`
+          : `${publicTotal} solved problems · Click any problem to view it on Codeforces`;
+      }
     }
 
-    const filtered = solvedProblemsList.filter(p => {
+    const filtered = topicScoped.filter(p => {
       if (!matchesRatingBucket(p.rating, ratingBucket)) return false;
       if (!query) return true;
       return (
@@ -1130,9 +1255,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (countEl) {
-      countEl.textContent = filtered.length === solvedProblemsList.length
+      countEl.textContent = filtered.length === topicScoped.length
         ? `${filtered.length} problem${filtered.length === 1 ? '' : 's'}`
-        : `Showing ${filtered.length} of ${solvedProblemsList.length} problems`;
+        : `Showing ${filtered.length} of ${topicScoped.length} problems`;
     }
 
     if (filtered.length === 0) {
@@ -1210,6 +1335,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const listEl = document.getElementById('cf-submissions-list');
     const countEl = document.getElementById('cf-submission-match-count');
     const subtitleEl = document.getElementById('cf-submissions-subtitle');
+    const titleEl = document.getElementById('cf-submissions-modal-title');
+    const langBannerEl = document.getElementById('cf-sub-lang-banner');
+    const langChipEl = document.getElementById('cf-sub-lang-chip');
     const countAllEl = document.getElementById('cf-sub-count-all');
     const countOkEl = document.getElementById('cf-sub-count-ok');
     const countWrongEl = document.getElementById('cf-sub-count-wrong');
@@ -1218,6 +1346,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (resetLimit) {
       submissionRenderLimit = SUBMISSION_PAGE_SIZE;
+    }
+
+    const hasKnownLang = submissionLanguageFilter !== 'all'
+      && Object.prototype.hasOwnProperty.call(CF_LANGUAGE_LABELS, submissionLanguageFilter);
+    const activeLangLabel = hasKnownLang ? CF_LANGUAGE_LABELS[submissionLanguageFilter] : null;
+
+    if (titleEl) {
+      titleEl.textContent = activeLangLabel
+        ? `${activeLangLabel} Submissions`
+        : 'Codeforces Submissions';
+    }
+    if (langBannerEl && langChipEl) {
+      if (activeLangLabel) {
+        const dot = document.createElement('span');
+        dot.className = `lang-dot ${submissionLanguageFilter}`;
+        langChipEl.replaceChildren(dot, document.createTextNode(`Language: ${activeLangLabel}`));
+        langBannerEl.removeAttribute('hidden');
+      } else {
+        langBannerEl.setAttribute('hidden', '');
+      }
     }
 
     listEl.replaceChildren();
@@ -1240,20 +1388,29 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const totalSubs = allSubmissionsList.length;
+    const langScopedSubs = activeLangLabel
+      ? allSubmissionsList.filter(s => s.languageKey === submissionLanguageFilter)
+      : allSubmissionsList;
+
+    const totalSubs = langScopedSubs.length;
     let okCount = 0;
-    for (const s of allSubmissionsList) {
+    const scopedDays = new Set();
+    for (const s of langScopedSubs) {
       if (s.isOk) okCount++;
+      if (activeLangLabel && s.dateKey) scopedDays.add(s.dateKey);
     }
     const wrongCount = totalSubs - okCount;
+    const activeDaysForScope = activeLangLabel ? scopedDays.size : cfActiveDaysTotal;
 
     if (countAllEl) countAllEl.textContent = String(totalSubs);
     if (countOkEl) countOkEl.textContent = String(okCount);
     if (countWrongEl) countWrongEl.textContent = String(wrongCount);
-    if (countDaysEl) countDaysEl.textContent = String(cfActiveDaysTotal);
+    if (countDaysEl) countDaysEl.textContent = String(activeDaysForScope);
 
     if (subtitleEl) {
-      subtitleEl.textContent = `${totalSubs} total submissions · ${okCount} solved · ${wrongCount} wrong/other across ${cfActiveDaysTotal} active days`;
+      subtitleEl.textContent = activeLangLabel
+        ? `${totalSubs} ${activeLangLabel} submission${totalSubs === 1 ? '' : 's'} · ${okCount} solved · ${wrongCount} wrong/other across ${activeDaysForScope} active day${activeDaysForScope === 1 ? '' : 's'}`
+        : `${totalSubs} total submissions · ${okCount} solved · ${wrongCount} wrong/other across ${cfActiveDaysTotal} active days`;
     }
 
     const searchInput = document.getElementById('cf-submission-search');
@@ -1271,7 +1428,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
-    const filtered = allSubmissionsList.filter(s => {
+    const filtered = langScopedSubs.filter(s => {
       if (verdictFilter === 'ok' && !s.isOk) return false;
       if (verdictFilter === 'wrong' && s.isOk) return false;
       if (
@@ -2339,7 +2496,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const safeRating = problemObj && typeof problemObj.rating === 'number' && Number.isFinite(problemObj.rating)
                   ? problemObj.rating
                   : null;
-                const catLang = categorizeLanguage(lang).label;
+                const catInfo = categorizeLanguage(lang);
+                const catLang = catInfo.label;
 
                 parsedSubmissions.push({
                   id: safeId,
@@ -2349,6 +2507,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   index: idx,
                   rating: safeRating,
                   language: catLang,
+                  languageKey: catInfo.key,
                   submittedAt: safeTs,
                   dateKey,
                   isOk: verdictInfo.isOk,
@@ -2440,8 +2599,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
               }
 
-              // Re-render Language Breakdown & Heatmap with freshly fetched live data
+              // Re-render Language Breakdown, Topics & Heatmap with freshly fetched live data
               renderCodeforcesLanguages(langMap, submissions.length);
+              renderCodeforcesTopics(solvedProblemsList);
               buildSubmissionHeatmap(liveDateMap);
             }
           }
@@ -2596,13 +2756,46 @@ document.addEventListener('DOMContentLoaded', () => {
   const problemRatingFilter = document.getElementById('cf-problem-rating-filter');
   const problemSortSelect = document.getElementById('cf-problem-sort');
 
+  const problemsModalEl = document.getElementById('cf-problems-modal');
+  const openProblemsForTopic = (topicKey, triggerEl) => {
+    problemTopicFilter = topicKey || 'all';
+    if (problemSearchInput) problemSearchInput.value = '';
+    if (problemRatingFilter) problemRatingFilter.value = 'all';
+    if (problemSortSelect) problemSortSelect.value = 'recent';
+    openModalDialog(
+      problemsModalEl,
+      triggerEl || document.getElementById('cf-solved-trigger'),
+      problemSearchInput,
+      () => cfStatusSyncState,
+      renderSolvedProblemsList
+    );
+  };
+
   bindModalDialog({
     triggerEl: document.getElementById('cf-solved-trigger'),
-    modalEl: document.getElementById('cf-problems-modal'),
+    modalEl: problemsModalEl,
     closeEl: document.getElementById('cf-problems-close'),
     focusEl: problemSearchInput,
     getSyncState: () => cfStatusSyncState,
-    renderFn: renderSolvedProblemsList
+    renderFn: () => {
+      problemTopicFilter = 'all';
+      renderSolvedProblemsList();
+    }
+  });
+  const probTopicClearBtn = document.getElementById('cf-prob-topic-clear');
+  if (probTopicClearBtn) {
+    probTopicClearBtn.addEventListener('click', () => {
+      problemTopicFilter = 'all';
+      renderSolvedProblemsList();
+      if (problemSearchInput && typeof problemSearchInput.focus === 'function') {
+        problemSearchInput.focus();
+      }
+    });
+  }
+  document.querySelectorAll('#cf-topic-bars .topic-row-clickable[data-topic-key]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openProblemsForTopic(btn.getAttribute('data-topic-key') || 'all', btn);
+    });
   });
   if (problemSearchInput) problemSearchInput.addEventListener('input', renderSolvedProblemsList);
   if (problemRatingFilter) problemRatingFilter.addEventListener('change', renderSolvedProblemsList);
@@ -2628,7 +2821,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const submissionsModalEl = document.getElementById('cf-submissions-modal');
   const submissionsCloseBtn = document.getElementById('cf-submissions-close');
 
-  const openSubmissions = (triggerEl) => {
+  const openSubmissions = (triggerEl, langKey = 'all') => {
+    submissionLanguageFilter = langKey || 'all';
+    if (langKey !== 'all') {
+      if (submissionSearchInput) submissionSearchInput.value = '';
+      if (submissionFilterSelect) submissionFilterSelect.value = 'all';
+      if (submissionSortSelect) submissionSortSelect.value = 'recent';
+    }
     openModalDialog(
       submissionsModalEl,
       triggerEl,
@@ -2637,6 +2836,38 @@ document.addEventListener('DOMContentLoaded', () => {
       () => renderSubmissionsModal(true)
     );
   };
+
+  function openSubmissionsForLanguage(langKey, triggerEl) {
+    openSubmissions(triggerEl || document.getElementById('cf-submissions-trigger'), langKey);
+  }
+
+  const subLangClearBtn = document.getElementById('cf-sub-lang-clear');
+  if (subLangClearBtn) {
+    subLangClearBtn.addEventListener('click', () => {
+      submissionLanguageFilter = 'all';
+      renderSubmissionsModal(true);
+      if (submissionSearchInput && typeof submissionSearchInput.focus === 'function') {
+        submissionSearchInput.focus();
+      }
+    });
+  }
+
+  document.querySelectorAll('#cf-lang-list .lang-item-clickable[data-lang-key]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openSubmissionsForLanguage(btn.getAttribute('data-lang-key') || 'all', btn);
+    });
+  });
+  document.querySelectorAll('#cf-lang-bar-container .lang-bar-fill[data-lang-key]').forEach(bar => {
+    bar.addEventListener('click', () => {
+      openSubmissionsForLanguage(bar.getAttribute('data-lang-key') || 'all', bar);
+    });
+    bar.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openSubmissionsForLanguage(bar.getAttribute('data-lang-key') || 'all', bar);
+      }
+    });
+  });
 
   const submissionsTrigger = document.getElementById('cf-submissions-trigger');
   const activeDaysTrigger = document.getElementById('cf-active-days-trigger');

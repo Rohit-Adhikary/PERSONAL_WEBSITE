@@ -36,8 +36,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <!-- Stylesheet (Cache Buster v54.0 - Distinct max & current rating boxes) -->
-  <link rel="stylesheet" href="css/style.css?v=54.0" />
+  <!-- Stylesheet (Cache Buster v55.0 - Clickable language & topic filtering) -->
+  <link rel="stylesheet" href="css/style.css?v=55.0" />
 </head>
 <body>
 
@@ -478,45 +478,45 @@
                 <i class="fa-solid fa-code-compare"></i>
                 <h3>Language Breakdown</h3>
               </div>
-              <p class="card-head-desc">Proportion of solutions submitted by programming language.</p>
+              <p class="card-head-desc">Proportion of solutions submitted by programming language. Click any language to view its submissions.</p>
 
               <!-- Language Bars -->
               <div class="lang-bar-container" id="cf-lang-bar-container">
-                <div class="lang-bar-fill cpp" style="width: 83.5%;" title="C++: 83.5% (783 submissions)"></div>
-                <div class="lang-bar-fill c" style="width: 12.0%;" title="GNU C11: 12.0% (113 submissions)"></div>
-                <div class="lang-bar-fill java" style="width: 2.7%;" title="Java 21: 2.7% (25 submissions)"></div>
-                <div class="lang-bar-fill python" style="width: 1.8%;" title="Python/PyPy: 1.8% (17 submissions)"></div>
+                <div class="lang-bar-fill cpp" data-lang-key="cpp" role="button" tabindex="0" aria-label="View C++ submissions" style="width: 83.5%;" title="C++: 83.5% (783 submissions) — click to view"></div>
+                <div class="lang-bar-fill c" data-lang-key="c" role="button" tabindex="0" aria-label="View GNU C11 submissions" style="width: 12.0%;" title="GNU C11: 12.0% (113 submissions) — click to view"></div>
+                <div class="lang-bar-fill java" data-lang-key="java" role="button" tabindex="0" aria-label="View Java 21 submissions" style="width: 2.7%;" title="Java 21: 2.7% (25 submissions) — click to view"></div>
+                <div class="lang-bar-fill python" data-lang-key="python" role="button" tabindex="0" aria-label="View PyPy 3 / Python submissions" style="width: 1.8%;" title="Python/PyPy: 1.8% (17 submissions) — click to view"></div>
               </div>
 
               <div class="lang-list" id="cf-lang-list">
-                <div class="lang-item">
-                  <div class="lang-info">
+                <button type="button" class="lang-item lang-item-clickable" data-lang-key="cpp">
+                  <span class="lang-info">
                     <span class="lang-dot cpp"></span>
                     <strong>C++</strong>
-                  </div>
+                  </span>
                   <span class="lang-percent">83.5% (783 submissions)</span>
-                </div>
-                <div class="lang-item">
-                  <div class="lang-info">
+                </button>
+                <button type="button" class="lang-item lang-item-clickable" data-lang-key="c">
+                  <span class="lang-info">
                     <span class="lang-dot c"></span>
                     <strong>GNU C11</strong>
-                  </div>
+                  </span>
                   <span class="lang-percent">12.0% (113 submissions)</span>
-                </div>
-                <div class="lang-item">
-                  <div class="lang-info">
+                </button>
+                <button type="button" class="lang-item lang-item-clickable" data-lang-key="java">
+                  <span class="lang-info">
                     <span class="lang-dot java"></span>
                     <strong>Java 21</strong>
-                  </div>
+                  </span>
                   <span class="lang-percent">2.7% (25 submissions)</span>
-                </div>
-                <div class="lang-item">
-                  <div class="lang-info">
+                </button>
+                <button type="button" class="lang-item lang-item-clickable" data-lang-key="python">
+                  <span class="lang-info">
                     <span class="lang-dot python"></span>
                     <strong>PyPy 3 / Python</strong>
-                  </div>
+                  </span>
                   <span class="lang-percent">1.8% (17 submissions)</span>
-                </div>
+                </button>
               </div>
             </div>
 
@@ -526,29 +526,29 @@
                 <i class="fa-solid fa-diagram-project"></i>
                 <h3>Solved Topics & Paradigms</h3>
               </div>
-              <p class="card-head-desc">Distribution of conquered algorithmic domains.</p>
+              <p class="card-head-desc">Distribution of conquered algorithmic domains. Click any topic to view its solved problems.</p>
 
-              <div class="topic-bars">
-                <div class="topic-row">
-                  <div class="topic-meta"><span>Graphs & Trees (BFS, DFS, Dijkstra)</span><strong>115 Solved</strong></div>
-                  <div class="bar-track"><div class="bar-fill" style="width: 78%;"></div></div>
-                </div>
-                <div class="topic-row">
-                  <div class="topic-meta"><span>Dynamic Programming & Memoization</span><strong>90 Solved</strong></div>
-                  <div class="bar-track"><div class="bar-fill" style="width: 65%;"></div></div>
-                </div>
-                <div class="topic-row">
-                  <div class="topic-meta"><span>Number Theory & Combinatorics</span><strong>105 Solved</strong></div>
-                  <div class="bar-track"><div class="bar-fill" style="width: 72%;"></div></div>
-                </div>
-                <div class="topic-row">
-                  <div class="topic-meta"><span>Greedy Algorithms & Constructive</span><strong>130 Solved</strong></div>
-                  <div class="bar-track"><div class="bar-fill" style="width: 88%;"></div></div>
-                </div>
-                <div class="topic-row">
-                  <div class="topic-meta"><span>Binary Search & Two Pointers</span><strong>85 Solved</strong></div>
-                  <div class="bar-track"><div class="bar-fill" style="width: 60%;"></div></div>
-                </div>
+              <div class="topic-bars" id="cf-topic-bars">
+                <button type="button" class="topic-row topic-row-clickable" data-topic-key="graphs">
+                  <span class="topic-meta"><span>Graphs & Trees (BFS, DFS, Dijkstra)</span><strong>115 Solved</strong></span>
+                  <span class="bar-track"><span class="bar-fill" style="width: 78%;"></span></span>
+                </button>
+                <button type="button" class="topic-row topic-row-clickable" data-topic-key="dp">
+                  <span class="topic-meta"><span>Dynamic Programming & Memoization</span><strong>90 Solved</strong></span>
+                  <span class="bar-track"><span class="bar-fill" style="width: 65%;"></span></span>
+                </button>
+                <button type="button" class="topic-row topic-row-clickable" data-topic-key="number-theory">
+                  <span class="topic-meta"><span>Number Theory & Combinatorics</span><strong>105 Solved</strong></span>
+                  <span class="bar-track"><span class="bar-fill" style="width: 72%;"></span></span>
+                </button>
+                <button type="button" class="topic-row topic-row-clickable" data-topic-key="greedy">
+                  <span class="topic-meta"><span>Greedy Algorithms & Constructive</span><strong>130 Solved</strong></span>
+                  <span class="bar-track"><span class="bar-fill" style="width: 88%;"></span></span>
+                </button>
+                <button type="button" class="topic-row topic-row-clickable" data-topic-key="binary-search">
+                  <span class="topic-meta"><span>Binary Search & Two Pointers</span><strong>85 Solved</strong></span>
+                  <span class="bar-track"><span class="bar-fill" style="width: 60%;"></span></span>
+                </button>
               </div>
             </div>
 
@@ -878,6 +878,11 @@
         </button>
       </div>
 
+      <div class="cf-modal-active-filter" id="cf-prob-topic-banner" hidden>
+        <span class="cf-active-filter-chip" id="cf-prob-topic-chip"></span>
+        <button type="button" class="cf-active-filter-clear" id="cf-prob-topic-clear">Show All Problems</button>
+      </div>
+
       <div class="cf-modal-controls">
         <div class="cf-search-wrap">
           <i class="fa-solid fa-magnifying-glass"></i>
@@ -961,6 +966,11 @@
         <button type="button" class="cf-modal-close" id="cf-submissions-close" aria-label="Close submissions list">
           <i class="fa-solid fa-xmark"></i>
         </button>
+      </div>
+
+      <div class="cf-modal-active-filter" id="cf-sub-lang-banner" hidden>
+        <span class="cf-active-filter-chip" id="cf-sub-lang-chip"></span>
+        <button type="button" class="cf-active-filter-clear" id="cf-sub-lang-clear">Show All Languages</button>
       </div>
 
       <div class="cf-sub-summary-row" role="group" aria-label="Submission verdict summary">
@@ -1087,6 +1097,6 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=54.0"></script>
+  <script src="js/main.js?v=55.0"></script>
 </body>
 </html>
