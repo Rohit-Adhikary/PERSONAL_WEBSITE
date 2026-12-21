@@ -34,6 +34,211 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.add('animations-ready');
   }
 
+  // First-session Amaterasu opening animation with subtle Web Audio SFX
+  const AMATERASU_SESSION_KEY = 'amaterasu_intro_seen';
+  let amaterasuFinishFn = null;
+  let amaterasuIsOpen = false;
+
+  function initAmaterasuIntro() {
+    const introEl = document.getElementById('amaterasu-intro');
+    if (!introEl || prefersReducedMotion) return;
+
+    try {
+      if (window.sessionStorage && window.sessionStorage.getItem(AMATERASU_SESSION_KEY) === '1') {
+        return;
+      }
+      if (window.sessionStorage) {
+        window.sessionStorage.setItem(AMATERASU_SESSION_KEY, '1');
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts and continue gracefully
+    }
+
+    const skipBtn = document.getElementById('amaterasu-skip');
+    const soundBtn = document.getElementById('amaterasu-sound-btn');
+    let audioCtx = null;
+    let sfxStarted = false;
+    let finished = false;
+    let exitTimer = null;
+    let finishTimer = null;
+
+    function playSfxNodes(ctx) {
+      if (sfxStarted || !ctx) return;
+      sfxStarted = true;
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.24, now + 0.08);
+      master.gain.setValueAtTime(0.24, now + 1.55);
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 2.15);
+      master.connect(ctx.destination);
+
+      // 1. Hypnotic crystalline iris-focus chime (D5 + A5 + faint D6)
+      [587.33, 880, 1174.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 0.72);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.16 : idx === 1 ? 0.1 : 0.045, now + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now);
+        osc.stop(now + 0.98);
+      });
+
+      // 2. Crimson sub-bass drop on flash
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(115, now + 0.52);
+      sub.frequency.exponentialRampToValueAtTime(38, now + 1.45);
+      subGain.gain.setValueAtTime(0.0001, now + 0.52);
+      subGain.gain.linearRampToValueAtTime(0.36, now + 0.62);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.52);
+      sub.connect(subGain);
+      subGain.connect(master);
+      sub.start(now + 0.52);
+      sub.stop(now + 1.58);
+
+      // 3. Amaterasu black-flame whoosh via filtered noise buffer
+      if (typeof ctx.createBuffer === 'function' && typeof ctx.createBufferSource === 'function') {
+        const dur = 1.45;
+        const sampleCount = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = (Math.random() * 2 - 1) * (0.65 + 0.35 * Math.sin(i * 0.015));
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(1.4, now + 0.7);
+        filter.frequency.setValueAtTime(240, now + 0.7);
+        filter.frequency.exponentialRampToValueAtTime(1650, now + 1.15);
+        filter.frequency.exponentialRampToValueAtTime(310, now + 2.08);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, now + 0.7);
+        noiseGain.gain.linearRampToValueAtTime(0.28, now + 0.92);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(master);
+        noise.start(now + 0.7);
+        noise.stop(now + 2.12);
+      }
+    }
+
+    function attemptStartAudio() {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (typeof AudioCtor !== 'function') return;
+
+      try {
+        if (!audioCtx) {
+          audioCtx = new AudioCtor();
+        }
+        if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+          if (soundBtn) soundBtn.removeAttribute('hidden');
+          const p = audioCtx.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (!finished && audioCtx && audioCtx.state === 'running') {
+                if (soundBtn) soundBtn.setAttribute('hidden', '');
+                playSfxNodes(audioCtx);
+              }
+            }).catch(() => {});
+          }
+        } else if (audioCtx.state === 'running') {
+          if (soundBtn) soundBtn.setAttribute('hidden', '');
+          playSfxNodes(audioCtx);
+        }
+      } catch {
+        // Ignore audio errors gracefully so visual intro still completes
+      }
+    }
+
+    const onOverlayClick = (e) => {
+      if (skipBtn && (e.target === skipBtn || (typeof skipBtn.contains === 'function' && skipBtn.contains(e.target)))) {
+        return;
+      }
+      attemptStartAudio();
+    };
+
+    const onSoundClick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      attemptStartAudio();
+    };
+
+    function finishIntro() {
+      if (finished) return;
+      finished = true;
+      amaterasuIsOpen = false;
+      amaterasuFinishFn = null;
+      if (exitTimer !== null) {
+        clearTimeout(exitTimer);
+        exitTimer = null;
+      }
+      if (finishTimer !== null) {
+        clearTimeout(finishTimer);
+        finishTimer = null;
+      }
+      introEl.setAttribute('hidden', '');
+      if (introEl.classList) introEl.classList.remove('is-exiting');
+      if (document.body && document.body.classList) {
+        document.body.classList.remove('intro-active');
+      }
+      if (typeof introEl.removeEventListener === 'function') {
+        introEl.removeEventListener('click', onOverlayClick);
+      }
+      if (skipBtn && typeof skipBtn.removeEventListener === 'function') {
+        skipBtn.removeEventListener('click', finishIntro);
+      }
+      if (soundBtn && typeof soundBtn.removeEventListener === 'function') {
+        soundBtn.removeEventListener('click', onSoundClick);
+      }
+      if (audioCtx && typeof audioCtx.close === 'function') {
+        try {
+          const closeRes = audioCtx.close();
+          if (closeRes && typeof closeRes.catch === 'function') {
+            closeRes.catch(() => {});
+          }
+        } catch {
+          // Ignore close error
+        }
+        audioCtx = null;
+      }
+    }
+
+    amaterasuFinishFn = finishIntro;
+    amaterasuIsOpen = true;
+    introEl.removeAttribute('hidden');
+    if (document.body && document.body.classList) {
+      document.body.classList.add('intro-active');
+    }
+    if (skipBtn) skipBtn.addEventListener('click', finishIntro);
+    if (soundBtn) soundBtn.addEventListener('click', onSoundClick);
+    introEl.addEventListener('click', onOverlayClick);
+
+    attemptStartAudio();
+
+    exitTimer = setTimeout(() => {
+      if (!finished && introEl.classList) {
+        introEl.classList.add('is-exiting');
+      }
+    }, 1750);
+
+    finishTimer = setTimeout(finishIntro, 2250);
+  }
+
+  initAmaterasuIntro();
+
   let currentTabId = 'tab-home';
   let hasInitializedPanelAnimations = false;
 
@@ -2971,6 +3176,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'Escape') {
       if (activeModals.length > 0) {
         closeModalDialog(activeModals[activeModals.length - 1].modalEl);
+      } else if (amaterasuIsOpen && typeof amaterasuFinishFn === 'function') {
+        amaterasuFinishFn();
       } else {
         closeMobileMenu();
       }
