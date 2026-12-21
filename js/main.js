@@ -1578,6 +1578,29 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCalendarModal();
   }
 
+  function isAtOrAfterPresentMonth(year, month) {
+    const now = new Date();
+    return year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth());
+  }
+
+  function updateCalendarNextButton() {
+    const nextBtn = document.getElementById('cf-cal-next');
+    if (!nextBtn) return;
+    const hideNext = isAtOrAfterPresentMonth(calendarViewYear, calendarViewMonth);
+    nextBtn.disabled = hideNext;
+    nextBtn.style.visibility = hideNext ? 'hidden' : '';
+    nextBtn.tabIndex = hideNext ? -1 : 0;
+    if (hideNext) {
+      nextBtn.setAttribute('aria-hidden', 'true');
+      if (document.activeElement === nextBtn) {
+        const prevBtn = document.getElementById('cf-cal-prev');
+        if (prevBtn && typeof prevBtn.focus === 'function') prevBtn.focus();
+      }
+    } else {
+      nextBtn.removeAttribute('aria-hidden');
+    }
+  }
+
   function renderCalendarModal() {
     const gridEl = document.getElementById('cf-cal-grid');
     const monthLabelEl = document.getElementById('cf-cal-month-label');
@@ -1677,6 +1700,7 @@ document.addEventListener('DOMContentLoaded', () => {
       monthMetaEl.textContent = `${monthActiveDays} active day${monthActiveDays === 1 ? '' : 's'} · ${monthTotalSubs} submission${monthTotalSubs === 1 ? '' : 's'}`;
     }
 
+    updateCalendarNextButton();
     renderCalendarDaySubmissions();
   }
 
@@ -2650,6 +2674,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (calNextBtn) {
     calNextBtn.addEventListener('click', () => {
+      if (isAtOrAfterPresentMonth(calendarViewYear, calendarViewMonth)) return;
       calendarViewMonth += 1;
       if (calendarViewMonth > 11) {
         calendarViewMonth = 0;
