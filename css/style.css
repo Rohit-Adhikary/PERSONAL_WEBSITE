@@ -5181,12 +5181,317 @@ body.intro-active {
   100% { opacity: 0; transform: scale(1.75); }
 }
 
+/* ==========================================================================
+   ENHANCED EYE-CATCHING VISUAL MOTION (v59.0)
+   ========================================================================== */
+
+/* Interactive ambient constellation canvas layered softly across all tabs */
+.ambient-particles-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.48;
+  transition: opacity 0.4s ease;
+}
+
+/* Navbar logo animated sheen & spring hover */
+.nav-logo .logo-img {
+  transition: transform 0.42s var(--ease-spring), box-shadow 0.3s ease;
+}
+
+.nav-logo:hover .logo-img {
+  transform: rotate(-8deg) scale(1.1);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28);
+}
+
+.nav-logo .logo-text {
+  background: linear-gradient(110deg, #0f172a 0%, #0284c7 45%, #6366f1 70%, #0f172a 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #0f172a;
+  transition: color 0.3s ease;
+}
+
+.nav-logo:hover .logo-text {
+  color: transparent;
+  animation: textShimmerFlow 1.8s linear infinite;
+}
+
+@keyframes textShimmerFlow {
+  0% { background-position: 100% 0; }
+  100% { background-position: -140% 0; }
+}
+
+/* Hero architectural dot-grid backdrop + drifting light beam */
+.hero-grid-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, #000 18%, transparent 82%);
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, #000 18%, transparent 82%);
+}
+
+.hero-grid-overlay::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -35%;
+  width: 34%;
+  height: 180%;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.14) 50%, transparent 100%);
+  transform: rotate(22deg);
+  animation: heroLightSweep 9s ease-in-out infinite;
+}
+
+@keyframes heroLightSweep {
+  0%, 15% { transform: translate3d(-40%, 0, 0) rotate(22deg); opacity: 0; }
+  40% { opacity: 1; }
+  75%, 100% { transform: translate3d(420%, 0, 0) rotate(22deg); opacity: 0; }
+}
+
+/* Rotating luminous conic-gradient halo orbit around hero portrait */
+.hero-photo-orbit {
+  position: relative;
+  flex-shrink: 0;
+  align-self: center;
+  padding: 5px;
+  border-radius: 26px;
+  will-change: transform;
+}
+
+.hero-photo-orbit::before,
+.hero-photo-orbit::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 28px;
+  background: conic-gradient(from 0deg, #38bdf8, #6366f1, #a855f7, #14b8a6, #38bdf8);
+  z-index: 0;
+  animation: orbitSpin 7.5s linear infinite;
+}
+
+.hero-photo-orbit::before {
+  opacity: 0.72;
+}
+
+.hero-photo-orbit::after {
+  inset: -8px;
+  border-radius: 32px;
+  filter: blur(18px);
+  opacity: 0.34;
+  animation: orbitSpinBlur 9.5s linear infinite reverse;
+}
+
+.hero-photo-orbit .hero-photo-wrap {
+  position: relative;
+  z-index: 1;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-orbit-dot {
+  position: absolute;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero-orbit-dot.dot-a {
+  top: -5px;
+  right: 18px;
+  background: #38bdf8;
+  box-shadow: 0 0 12px 3px rgba(56, 189, 248, 0.75);
+  animation: sparkleDriftA 3.8s ease-in-out infinite;
+}
+
+.hero-orbit-dot.dot-b {
+  bottom: 12px;
+  left: -6px;
+  width: 7px;
+  height: 7px;
+  background: #8b5cf6;
+  box-shadow: 0 0 11px 3px rgba(139, 92, 246, 0.7);
+  animation: sparkleDriftB 4.4s ease-in-out infinite;
+}
+
+@keyframes orbitSpin {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes orbitSpinBlur {
+  0% { filter: blur(18px) hue-rotate(0deg); }
+  100% { filter: blur(18px) hue-rotate(360deg); }
+}
+
+@keyframes sparkleDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.85; }
+  50% { transform: translate3d(-10px, -6px, 0) scale(1.3); opacity: 1; }
+}
+
+@keyframes sparkleDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0.8; }
+  50% { transform: translate3d(8px, -10px, 0) scale(1.25); opacity: 1; }
+}
+
+/* Staggered social chip pop-in & brand glow blooms */
+body.animations-ready .tab-panel.active .social-chip {
+  animation: chipBounceIn 0.52s var(--ease-spring) calc(var(--chip-idx, 0) * 65ms + 120ms) backwards;
+}
+
+@keyframes chipBounceIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.social-chip {
+  transition: transform 0.22s var(--ease-spring), box-shadow 0.28s ease, border-color 0.24s ease, background-color 0.24s ease;
+}
+
+.chip-github:hover     { box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.28); }
+.chip-linkedin:hover   { box-shadow: 0 10px 24px -6px rgba(10, 102, 194, 0.34); }
+.chip-codeforces:hover { box-shadow: 0 10px 24px -6px rgba(2, 132, 199, 0.34); }
+.chip-leetcode:hover   { box-shadow: 0 10px 24px -6px rgba(245, 158, 11, 0.36); }
+.chip-kaggle:hover     { box-shadow: 0 10px 24px -6px rgba(13, 148, 136, 0.34); }
+
+/* Hero bio bold hover highlight shimmer */
+.hero-bio strong {
+  background-image: linear-gradient(transparent 78%, rgba(56, 189, 248, 0.26) 78%);
+  background-size: 0% 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.35s var(--ease-out-expo);
+}
+
+.hero-bio strong:hover {
+  background-size: 100% 100%;
+}
+
+/* Gentle breathing idle bob on showcase icons (pauses cleanly on card hover) */
+.now-icon {
+  animation: iconFloatBob 4.2s ease-in-out infinite;
+}
+
+.now-item:nth-child(2) .now-icon { animation-delay: 0.55s; }
+.now-item:nth-child(3) .now-icon { animation-delay: 1.1s; }
+
+.explore-icon {
+  animation: iconFloatBob 4.8s ease-in-out infinite;
+}
+
+.explore-card:nth-child(2) .explore-icon { animation-delay: 0.6s; }
+.explore-card:nth-child(3) .explore-icon { animation-delay: 1.2s; }
+.explore-card:nth-child(4) .explore-icon { animation-delay: 1.8s; }
+
+.skill-icon {
+  animation: iconFloatBob 5.2s ease-in-out infinite;
+}
+
+.now-item:hover .now-icon,
+.explore-card:hover .explore-icon,
+.skill-group:hover .skill-icon {
+  animation-play-state: paused;
+}
+
+@keyframes iconFloatBob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -4px, 0); }
+}
+
+/* Subtle shimmering top accent sweep on featured dashboard/profile cards */
+.now-box,
+.cf-profile-card,
+.lc-profile-card,
+.kg-profile-card,
+.contact-box {
+  position: relative;
+  overflow: hidden;
+}
+
+.now-box::after,
+.cf-profile-card::after,
+.lc-profile-card::after,
+.kg-profile-card::after,
+.contact-box::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -45%;
+  width: 45%;
+  height: 2.5px;
+  pointer-events: none;
+  z-index: 3;
+  animation: topBorderSweep 5.2s ease-in-out infinite;
+}
+
+.now-box::after          { background: linear-gradient(90deg, transparent, #22c55e, #86efac, transparent); }
+.cf-profile-card::after  { background: linear-gradient(90deg, transparent, #0284c7, #8b5cf6, transparent); animation-delay: 0.8s; }
+.lc-profile-card::after  { background: linear-gradient(90deg, transparent, #f59e0b, #fb923c, transparent); animation-delay: 1.2s; }
+.kg-profile-card::after  { background: linear-gradient(90deg, transparent, #0d9488, #22d3ee, transparent); animation-delay: 1.6s; }
+.contact-box::after      { background: linear-gradient(90deg, transparent, #e11d48, #f472b6, transparent); animation-delay: 0.5s; }
+
+@keyframes topBorderSweep {
+  0%, 18% { transform: translate3d(0, 0, 0); opacity: 0; }
+  45% { opacity: 1; }
+  85%, 100% { transform: translate3d(340%, 0, 0); opacity: 0; }
+}
+
+/* Section pill entrance shine when activating a tab */
+.tab-panel.active .section-pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.tab-panel.active .section-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.55) 50%, transparent 75%);
+  transform: translate3d(-120%, 0, 0);
+  animation: sheenSweep 0.9s var(--ease-out-expo) 0.18s both;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .hero-photo-orbit {
+    align-self: flex-start;
+  }
+
+  .ambient-particles-canvas {
+    opacity: 0.34;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  #amaterasu-intro {
+  #amaterasu-intro,
+  .ambient-particles-canvas,
+  .hero-grid-overlay,
+  .hero-photo-orbit::before,
+  .hero-photo-orbit::after,
+  .hero-orbit-dot,
+  .now-box::after,
+  .cf-profile-card::after,
+  .lc-profile-card::after,
+  .kg-profile-card::after,
+  .contact-box::after {
     display: none !important;
   }
 

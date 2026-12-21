@@ -242,6 +242,25 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentTabId = 'tab-home';
   let hasInitializedPanelAnimations = false;
 
+  // Interactive ambient constellation particle palettes matched to each tab
+  const TAB_PARTICLE_PALETTES = {
+    'tab-home':       ['2, 132, 199', '99, 102, 241', '20, 184, 166'],
+    'tab-about':      ['217, 119, 6', '245, 158, 11', '99, 102, 241'],
+    'tab-skills':     ['2, 132, 199', '14, 165, 233', '99, 102, 241'],
+    'tab-codeforces': ['2, 132, 199', '139, 92, 246', '59, 130, 246'],
+    'tab-leetcode':   ['245, 158, 11', '234, 88, 12', '217, 119, 6'],
+    'tab-kaggle':     ['13, 148, 136', '6, 182, 212', '2, 132, 199'],
+    'tab-projects':   ['99, 102, 241', '139, 92, 246', '2, 132, 199'],
+    'tab-contact':    ['225, 29, 72', '236, 72, 153', '99, 102, 241']
+  };
+  let particlePalette = TAB_PARTICLE_PALETTES['tab-home'];
+
+  function updateParticlePalette(tabId) {
+    if (Object.prototype.hasOwnProperty.call(TAB_PARTICLE_PALETTES, tabId)) {
+      particlePalette = TAB_PARTICLE_PALETTES[tabId];
+    }
+  }
+
   // Build scroll progress hairline inside header
   const scrollProgressEl = headerEl && typeof document.createElement === 'function'
     ? (() => {
@@ -252,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return bar;
       })()
     : null;
+  const heroPhotoOrbitEl = document.querySelectorAll('.hero-photo-orbit')[0] || null;
 
   let scrollRafPending = false;
   function updateHeaderAndScrollProgress() {
@@ -266,6 +286,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const maxScroll = Math.max(0, docHeight - winHeight);
       const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, scrollY / maxScroll)) : 0;
       scrollProgressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+    if (heroPhotoOrbitEl && !prefersReducedMotion && currentTabId === 'tab-home') {
+      const offsetY = Math.min(22, Math.max(-10, scrollY * 0.08));
+      heroPhotoOrbitEl.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
     }
   }
 
@@ -716,6 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     currentTabId = targetPanel.id;
+    updateParticlePalette(targetPanel.id);
 
     // 3. Highlight current nav button & segmented buttons
     syncActiveTabControls(targetPanel.id);
@@ -781,8 +806,164 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('hashchange', () => handleHash(true));
   window.addEventListener('popstate', () => handleHash(true));
   handleHash(false);
+  // Stagger social chips entrance index
+  document.querySelectorAll('.social-chip').forEach((chip, idx) => {
+    if (chip.style && typeof chip.style.setProperty === 'function') {
+      chip.style.setProperty('--chip-idx', String(idx));
+    }
+  });
+
+  // Subtle magnetic cursor pull on primary chips & CTA buttons (desktop fine pointers)
+  function setupMagneticButtons() {
+    if (prefersReducedMotion || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+
+    document.querySelectorAll('.social-chip, .direct-email-btn, .btn-outline-clean').forEach(btn => {
+      let rafId = null;
+      btn.addEventListener('pointermove', (e) => {
+        if (rafId !== null || typeof btn.getBoundingClientRect !== 'function') return;
+        const rect = btn.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const cx = e.clientX;
+        const cy = e.clientY;
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          const dx = Math.max(-5, Math.min(5, ((cx - rect.left) / rect.width - 0.5) * 10));
+          const dy = Math.max(-4, Math.min(4, ((cy - rect.top) / rect.height - 0.5) * 8));
+          btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        });
+      });
+      btn.addEventListener('pointerleave', () => {
+        if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        btn.style.transform = '';
+      });
+    });
+  }
+
+  function initAmbientParticles() {
+    if (prefersReducedMotion || !canAnimateFrame) return;
+    const canvas = document.getElementById('ambient-particles-canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let particles = [];
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let rafId = null;
+
+    function resize() {
+      const dpr = Math.min(2, Number(window.devicePixelRatio || 1));
+      width = Number(window.innerWidth || 1280);
+      height = Number(window.innerHeight || 720);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const targetCount = width < 640 ? 18 : 34;
+      if (particles.length !== targetCount) {
+        particles = Array.from({ length: targetCount }, (_, i) => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.42,
+          vy: (Math.random() - 0.5) * 0.42,
+          r: 1.5 + Math.random() * 1.9,
+          colorIdx: i % 3
+        }));
+      }
+    }
+
+    const isFinePointer = typeof window.matchMedia === 'function'
+      && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    if (isFinePointer) {
+      window.addEventListener('pointermove', (e) => {
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+      }, { passive: true });
+      document.addEventListener('mouseleave', () => {
+        pointerX = -9999;
+        pointerY = -9999;
+      }, { passive: true });
+    }
+
+    function step() {
+      rafId = null;
+      if (document.hidden) return;
+
+      ctx.clearRect(0, 0, width, height);
+      const maxDist = width < 640 ? 96 : 128;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < -10) p.x = width + 10;
+        else if (p.x > width + 10) p.x = -10;
+        if (p.y < -10) p.y = height + 10;
+        else if (p.y > height + 10) p.y = -10;
+
+        // Soft pointer gravity tether
+        if (isFinePointer && pointerX > -500) {
+          const pdx = pointerX - p.x;
+          const pdy = pointerY - p.y;
+          const pd = Math.hypot(pdx, pdy);
+          if (pd > 0 && pd < 150) {
+            const pull = (1 - pd / 150) * 0.012;
+            p.x += pdx * pull;
+            p.y += pdy * pull;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(pointerX, pointerY);
+            ctx.strokeStyle = `rgba(${particlePalette[p.colorIdx]}, ${(1 - pd / 150) * 0.34})`;
+            ctx.lineWidth = 0.85;
+            ctx.stroke();
+          }
+        }
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const d = Math.hypot(dx, dy);
+          if (d < maxDist) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.strokeStyle = `rgba(${particlePalette[p.colorIdx]}, ${(1 - d / maxDist) * 0.24})`;
+            ctx.lineWidth = 0.75;
+            ctx.stroke();
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${particlePalette[p.colorIdx]}, 0.58)`;
+        ctx.fill();
+      }
+
+      rafId = requestAnimationFrame(step);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && rafId === null) {
+        rafId = requestAnimationFrame(step);
+      }
+    });
+    rafId = requestAnimationFrame(step);
+  }
+
   setupCardPointerEffects();
   setupClickRipples();
+  setupMagneticButtons();
+  initAmbientParticles();
   if (canAnimateFrame) {
     requestAnimationFrame(updateAllSlidingPills);
   } else {
