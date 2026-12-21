@@ -906,11 +906,15 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.cf-avatar-img').forEach(bindAvatarFallback);
 
   let solvedProblemsList = [];
+  let allSubmissionsList = [];
+  let cfActiveDaysTotal = 0;
   let contestHistoryList = [];
   let cfStatusSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
   let cfRatingSyncState = 'idle'; // 'idle' | 'loading' | 'loaded' | 'error'
   let cfInfoLoaded = false;
   let cfSyncInFlight = null;
+  const SUBMISSION_PAGE_SIZE = 150;
+  let submissionRenderLimit = SUBMISSION_PAGE_SIZE;
 
   function getCodeforcesProblemCode(problem) {
     if (!problem) return '';
@@ -939,6 +943,52 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'https://codeforces.com/problemset';
   }
 
+  function getCodeforcesSubmissionUrl(sub) {
+    if (!sub || typeof sub !== 'object') return 'https://codeforces.com/problemset';
+    const problem = sub.problem && typeof sub.problem === 'object' ? sub.problem : null;
+    const cid = problem ? Number(problem.contestId) : 0;
+    const sid = Number(sub.id);
+    if (Number.isInteger(cid) && cid > 0 && Number.isInteger(sid) && sid > 0) {
+      const section = cid >= 100000 ? 'gym' : 'contest';
+      return `https://codeforces.com/${section}/${cid}/submission/${sid}`;
+    }
+    return getCodeforcesProblemUrl(problem);
+  }
+
+  function formatSubmissionVerdict(rawVerdict) {
+    const v = typeof rawVerdict === 'string' ? rawVerdict.trim().toUpperCase() : '';
+    switch (v) {
+      case 'OK':
+        return { label: 'Accepted', cls: 'verdict-ok', isOk: true, group: 'ok', raw: v };
+      case 'WRONG_ANSWER':
+        return { label: 'Wrong Answer', cls: 'verdict-wa', isOk: false, group: 'wa', raw: v };
+      case 'TIME_LIMIT_EXCEEDED':
+        return { label: 'TLE', cls: 'verdict-tle', isOk: false, group: 'tle', raw: v };
+      case 'MEMORY_LIMIT_EXCEEDED':
+        return { label: 'MLE', cls: 'verdict-mle', isOk: false, group: 'mle', raw: v };
+      case 'RUNTIME_ERROR':
+        return { label: 'Runtime Error', cls: 'verdict-re', isOk: false, group: 're', raw: v };
+      case 'COMPILATION_ERROR':
+        return { label: 'Compile Error', cls: 'verdict-ce', isOk: false, group: 'ce', raw: v };
+      case 'CHALLENGED':
+        return { label: 'Hacked', cls: 'verdict-wa', isOk: false, group: 'other', raw: v };
+      case 'IDLENESS_LIMIT_EXCEEDED':
+        return { label: 'Idleness Limit', cls: 'verdict-tle', isOk: false, group: 'other', raw: v };
+      case 'SKIPPED':
+        return { label: 'Skipped', cls: 'verdict-other', isOk: false, group: 'other', raw: v };
+      case 'TESTING':
+      case '':
+        return { label: 'Testing', cls: 'verdict-other', isOk: false, group: 'other', raw: v || 'TESTING' };
+      default: {
+        const readable = v
+          .toLowerCase()
+          .replace(/_/g, ' ')
+          .replace(/\b\w/g, c => c.toUpperCase());
+        return { label: readable || 'Other', cls: 'verdict-other', isOk: false, group: 'other', raw: v };
+      }
+    }
+  }
+
   function formatSolvedDate(unixSeconds) {
     const ts = Number(unixSeconds);
     if (!Number.isFinite(ts) || ts <= 0) return '';
@@ -946,6 +996,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (Number.isNaN(d.getTime())) return '';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+  }
+
+  function formatSubmissionDateTime(unixSeconds) {
+    const ts = Number(unixSeconds);
+    if (!Number.isFinite(ts) || ts <= 0) return '';
+    const d = new Date(ts * 1000);
+    if (Number.isNaN(d.getTime())) return '';
+    const datePart = formatSolvedDate(ts);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${datePart} · ${hh}:${mm}`;
   }
 
   function matchesRatingBucket(rating, bucket) {
@@ -1132,6 +1193,226 @@ document.addEventListener('DOMContentLoaded', () => {
       row.appendChild(right);
       listEl.appendChild(row);
     });
+  }
+
+  function renderSubmissionsModal(resetLimit = false) {
+    const listEl = document.getElementById('cf-submissions-list');
+    const countEl = document.getElementById('cf-submission-match-count');
+    const subtitleEl = document.getElementById('cf-submissions-subtitle');
+    const countAllEl = document.getElementById('cf-sub-count-all');
+    const countOkEl = document.getElementById('cf-sub-count-ok');
+    const countWrongEl = document.getElementById('cf-sub-count-wrong');
+    const countDaysEl = document.getElementById('cf-sub-count-days');
+    if (!listEl) return;
+
+    if (resetLimit) {
+      submissionRenderLimit = SUBMISSION_PAGE_SIZE;
+    }
+
+    listEl.replaceChildren();
+
+    if (renderApiModalState({
+      syncState: cfStatusSyncState,
+      hasData: allSubmissionsList.length > 0,
+      listEl,
+      countEl,
+      loadingText: 'Loading your submissions from Codeforces...',
+      countLoadingText: 'Fetching submissions...',
+      emptyNoun: 'submissions',
+      onRetry: () => {
+        syncCodeforcesLive();
+        renderSubmissionsModal(true);
+        const searchEl = document.getElementById('cf-submission-search');
+        if (searchEl) searchEl.focus();
+      }
+    })) {
+      return;
+    }
+
+    const totalSubs = allSubmissionsList.length;
+    let okCount = 0;
+    for (const s of allSubmissionsList) {
+      if (s.isOk) okCount++;
+    }
+    const wrongCount = totalSubs - okCount;
+
+    if (countAllEl) countAllEl.textContent = String(totalSubs);
+    if (countOkEl) countOkEl.textContent = String(okCount);
+    if (countWrongEl) countWrongEl.textContent = String(wrongCount);
+    if (countDaysEl) countDaysEl.textContent = String(cfActiveDaysTotal);
+
+    if (subtitleEl) {
+      subtitleEl.textContent = `${totalSubs} total submissions · ${okCount} solved · ${wrongCount} wrong/other across ${cfActiveDaysTotal} active days`;
+    }
+
+    const searchInput = document.getElementById('cf-submission-search');
+    const filterSelect = document.getElementById('cf-submission-filter');
+    const sortSelect = document.getElementById('cf-submission-sort');
+
+    const query = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+    const verdictFilter = filterSelect ? filterSelect.value : 'all';
+    const sortOrder = sortSelect ? sortSelect.value : 'recent';
+
+    // Sync active highlight on summary pills
+    document.querySelectorAll('.cf-sub-pill[data-verdict]').forEach(pill => {
+      const isActive = pill.getAttribute('data-verdict') === verdictFilter;
+      pill.classList.toggle('is-active', isActive);
+      pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+
+    const filtered = allSubmissionsList.filter(s => {
+      if (verdictFilter === 'ok' && !s.isOk) return false;
+      if (verdictFilter === 'wrong' && s.isOk) return false;
+      if (
+        verdictFilter !== 'all' &&
+        verdictFilter !== 'ok' &&
+        verdictFilter !== 'wrong' &&
+        s.verdictGroup !== verdictFilter
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        s.name.toLowerCase().includes(query) ||
+        s.code.toLowerCase().includes(query) ||
+        s.language.toLowerCase().includes(query) ||
+        s.verdictLabel.toLowerCase().includes(query) ||
+        s.verdictRaw.toLowerCase().includes(query) ||
+        String(s.id || '').includes(query)
+      );
+    });
+
+    filtered.sort((a, b) => {
+      if (sortOrder === 'oldest') {
+        return a.submittedAt - b.submittedAt || a.id - b.id;
+      }
+      if (sortOrder === 'solved-first') {
+        return (a.isOk === b.isOk ? 0 : (a.isOk ? -1 : 1)) || b.submittedAt - a.submittedAt;
+      }
+      if (sortOrder === 'wrong-first') {
+        return (a.isOk === b.isOk ? 0 : (a.isOk ? 1 : -1)) || b.submittedAt - a.submittedAt;
+      }
+      if (sortOrder === 'rating-desc') {
+        return (b.rating ?? -1) - (a.rating ?? -1) || b.submittedAt - a.submittedAt;
+      }
+      return b.submittedAt - a.submittedAt || b.id - a.id;
+    });
+
+    const visibleSlice = filtered.slice(0, submissionRenderLimit);
+
+    if (countEl) {
+      if (filtered.length === 0) {
+        countEl.textContent = '0 submissions';
+      } else if (visibleSlice.length < filtered.length) {
+        countEl.textContent = `Showing ${visibleSlice.length} of ${filtered.length} matching submission${filtered.length === 1 ? '' : 's'}`;
+      } else if (filtered.length === totalSubs) {
+        countEl.textContent = `${filtered.length} submission${filtered.length === 1 ? '' : 's'}`;
+      } else {
+        countEl.textContent = `Showing ${filtered.length} of ${totalSubs} submissions`;
+      }
+    }
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'cf-problems-empty';
+      empty.textContent = 'No submissions match your filter.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    visibleSlice.forEach((s, idx) => {
+      const row = document.createElement('a');
+      const stateClass = s.isOk ? 'is-ok' : 'is-wrong';
+      row.className = !prefersReducedMotion && idx < 18
+        ? `cf-submission-row ${stateClass} cf-row-enter`
+        : `cf-submission-row ${stateClass}`;
+      if (idx < 18 && row.style && typeof row.style.setProperty === 'function') {
+        row.style.setProperty('--row-idx', String(idx));
+      }
+      row.href = s.url;
+      row.target = '_blank';
+      row.rel = 'noopener noreferrer';
+
+      const main = document.createElement('div');
+      main.className = 'cf-problem-main';
+
+      const titleLine = document.createElement('div');
+      titleLine.className = 'cf-problem-title-line';
+
+      const codeBadge = document.createElement('span');
+      codeBadge.className = 'cf-problem-code';
+      codeBadge.textContent = s.code;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cf-problem-name';
+      nameEl.textContent = s.name;
+
+      titleLine.appendChild(codeBadge);
+      titleLine.appendChild(nameEl);
+      main.appendChild(titleLine);
+
+      const subMeta = document.createElement('div');
+      subMeta.className = 'cf-submission-submeta';
+      const timeStr = formatSubmissionDateTime(s.submittedAt);
+      const metaParts = [s.language];
+      if (timeStr) metaParts.push(timeStr);
+      if (s.id > 0) metaParts.push(`#${s.id}`);
+      subMeta.textContent = metaParts.join(' · ');
+      main.appendChild(subMeta);
+
+      const right = document.createElement('div');
+      right.className = 'cf-submission-right';
+
+      const verdictBadge = document.createElement('span');
+      verdictBadge.className = `cf-verdict-pill ${s.verdictCls}`;
+      const icon = document.createElement('i');
+      icon.className = s.isOk ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-xmark';
+      icon.setAttribute('aria-hidden', 'true');
+      verdictBadge.appendChild(icon);
+      verdictBadge.appendChild(document.createTextNode(s.verdictLabel));
+
+      const ratingBadge = document.createElement('span');
+      ratingBadge.className = s.rating !== null
+        ? `cf-problem-rating ${getCodeforcesRankClass(s.rating)}`
+        : 'cf-problem-rating';
+      ratingBadge.textContent = s.rating !== null ? String(s.rating) : 'Unrated';
+
+      right.appendChild(verdictBadge);
+      right.appendChild(ratingBadge);
+
+      row.appendChild(main);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+
+    const remaining = filtered.length - visibleSlice.length;
+    if (remaining > 0) {
+      const bar = document.createElement('div');
+      bar.className = 'cf-load-more-bar';
+
+      const nextCount = Math.min(remaining, SUBMISSION_PAGE_SIZE);
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'cf-load-more-btn';
+      moreBtn.textContent = `Load ${nextCount} More (${remaining} remaining)`;
+      moreBtn.addEventListener('click', () => {
+        submissionRenderLimit += SUBMISSION_PAGE_SIZE;
+        renderSubmissionsModal(false);
+      });
+
+      const showAllBtn = document.createElement('button');
+      showAllBtn.type = 'button';
+      showAllBtn.className = 'cf-load-more-btn secondary';
+      showAllBtn.textContent = `Show All (${filtered.length})`;
+      showAllBtn.addEventListener('click', () => {
+        submissionRenderLimit = filtered.length;
+        renderSubmissionsModal(false);
+      });
+
+      bar.appendChild(moreBtn);
+      bar.appendChild(showAllBtn);
+      listEl.appendChild(bar);
+    }
   }
 
   function createSvgElement(tag, attrs = {}) {
@@ -1713,6 +1994,7 @@ document.addEventListener('DOMContentLoaded', () => {
               const liveDateMap = Object.create(null);
               const solvedMap = new Map();
               const langMap = Object.create(null);
+              const parsedSubmissions = [];
 
               submissions.forEach(sub => {
                 if (!sub || typeof sub !== 'object') return;
@@ -1732,32 +2014,61 @@ document.addEventListener('DOMContentLoaded', () => {
                   : 'Other';
                 langMap[lang] = (langMap[lang] || 0) + 1;
 
-                if (sub.verdict === 'OK' && sub.problem && typeof sub.problem === 'object') {
-                  const cid = Number(sub.problem.contestId);
-                  const idx = typeof sub.problem.index === 'string' ? sub.problem.index : '';
+                const safeTs = hasValidTimestamp ? ts : 0;
+                const problemObj = sub.problem && typeof sub.problem === 'object' ? sub.problem : null;
+                const cid = problemObj ? Number(problemObj.contestId) : 0;
+                const idx = problemObj && typeof problemObj.index === 'string' ? problemObj.index : '';
+                const safeId = Number.isInteger(Number(sub.id)) && Number(sub.id) > 0 ? Number(sub.id) : 0;
+                const verdictInfo = formatSubmissionVerdict(sub.verdict);
+                const safeName = problemObj && typeof problemObj.name === 'string' && problemObj.name
+                  ? problemObj.name
+                  : 'Untitled Problem';
+                const safeRating = problemObj && typeof problemObj.rating === 'number' && Number.isFinite(problemObj.rating)
+                  ? problemObj.rating
+                  : null;
+                const catLang = categorizeLanguage(lang).label;
+
+                parsedSubmissions.push({
+                  id: safeId,
+                  code: getCodeforcesProblemCode(problemObj),
+                  name: safeName,
+                  contestId: Number.isInteger(cid) && cid > 0 ? cid : 0,
+                  index: idx,
+                  rating: safeRating,
+                  language: catLang,
+                  submittedAt: safeTs,
+                  isOk: verdictInfo.isOk,
+                  verdictGroup: verdictInfo.group,
+                  verdictLabel: verdictInfo.label,
+                  verdictCls: verdictInfo.cls,
+                  verdictRaw: verdictInfo.raw,
+                  url: getCodeforcesSubmissionUrl(sub)
+                });
+
+                if (sub.verdict === 'OK' && problemObj) {
                   const probKey = Number.isInteger(cid) && cid > 0
                     ? `${cid}_${idx}`
-                    : `${sub.problem.problemsetName || 'gym'}_${sub.problem.name || ''}_${idx}`;
+                    : `${problemObj.problemsetName || 'gym'}_${problemObj.name || ''}_${idx}`;
 
-                  const safeTs = hasValidTimestamp ? ts : 0;
                   const existing = solvedMap.get(probKey);
                   if (!existing || safeTs > existing.solvedAt) {
                     solvedMap.set(probKey, {
                       key: probKey,
-                      code: getCodeforcesProblemCode(sub.problem),
-                      name: typeof sub.problem.name === 'string' && sub.problem.name ? sub.problem.name : 'Untitled Problem',
+                      code: getCodeforcesProblemCode(problemObj),
+                      name: safeName,
                       contestId: Number.isInteger(cid) && cid > 0 ? cid : 0,
                       index: idx,
-                      rating: typeof sub.problem.rating === 'number' && Number.isFinite(sub.problem.rating) ? sub.problem.rating : null,
-                      tags: Array.isArray(sub.problem.tags) ? sub.problem.tags.filter(t => typeof t === 'string') : [],
-                      language: categorizeLanguage(lang).label,
+                      rating: safeRating,
+                      tags: Array.isArray(problemObj.tags) ? problemObj.tags.filter(t => typeof t === 'string') : [],
+                      language: catLang,
                       solvedAt: safeTs,
-                      url: getCodeforcesProblemUrl(sub.problem)
+                      url: getCodeforcesProblemUrl(problemObj)
                     });
                   }
                 }
               });
 
+              allSubmissionsList = parsedSubmissions.sort((a, b) => b.submittedAt - a.submittedAt || b.id - a.id);
               solvedProblemsList = Array.from(solvedMap.values()).sort((a, b) => b.solvedAt - a.solvedAt);
               cfStatusSyncState = 'loaded';
 
@@ -1782,6 +2093,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
               // Update Active Days
               const activeDaysCount = Object.keys(liveDateMap).length;
+              cfActiveDaysTotal = activeDaysCount;
               const streakEl = document.getElementById('cf-stat-streak');
               if (streakEl) {
                 streakEl.textContent = `${activeDaysCount} Days`;
@@ -1828,6 +2140,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const contestsModalEl = document.getElementById('cf-contests-modal');
       if (contestsModalEl && contestsModalEl.getAttribute('hidden') === null) {
         renderContestsModal();
+      }
+      const submissionsModalEl = document.getElementById('cf-submissions-modal');
+      if (submissionsModalEl && submissionsModalEl.getAttribute('hidden') === null) {
+        renderSubmissionsModal(false);
       }
     })();
 
@@ -1977,6 +2293,54 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   if (contestFilterSelect) contestFilterSelect.addEventListener('change', renderContestsModal);
   if (contestSortSelect) contestSortSelect.addEventListener('change', renderContestsModal);
+
+  const submissionSearchInput = document.getElementById('cf-submission-search');
+  const submissionFilterSelect = document.getElementById('cf-submission-filter');
+  const submissionSortSelect = document.getElementById('cf-submission-sort');
+  const submissionsModalEl = document.getElementById('cf-submissions-modal');
+  const submissionsCloseBtn = document.getElementById('cf-submissions-close');
+
+  const openSubmissions = (triggerEl) => {
+    openModalDialog(
+      submissionsModalEl,
+      triggerEl,
+      submissionSearchInput,
+      () => cfStatusSyncState,
+      () => renderSubmissionsModal(true)
+    );
+  };
+
+  const submissionsTrigger = document.getElementById('cf-submissions-trigger');
+  const activeDaysTrigger = document.getElementById('cf-active-days-trigger');
+  if (submissionsTrigger && submissionsModalEl) {
+    submissionsTrigger.addEventListener('click', () => openSubmissions(submissionsTrigger));
+  }
+  if (activeDaysTrigger && submissionsModalEl) {
+    activeDaysTrigger.addEventListener('click', () => openSubmissions(activeDaysTrigger));
+  }
+  if (submissionsModalEl) {
+    submissionsModalEl.addEventListener('click', (e) => {
+      if (e.target === submissionsModalEl) {
+        closeModalDialog(submissionsModalEl);
+      }
+    });
+  }
+  if (submissionsCloseBtn && submissionsModalEl) {
+    submissionsCloseBtn.addEventListener('click', () => closeModalDialog(submissionsModalEl));
+  }
+  if (submissionSearchInput) submissionSearchInput.addEventListener('input', () => renderSubmissionsModal(true));
+  if (submissionFilterSelect) submissionFilterSelect.addEventListener('change', () => renderSubmissionsModal(true));
+  if (submissionSortSelect) submissionSortSelect.addEventListener('change', () => renderSubmissionsModal(true));
+
+  document.querySelectorAll('.cf-sub-pill[data-verdict]').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const targetVerdict = pill.getAttribute('data-verdict') || 'all';
+      if (submissionFilterSelect) {
+        submissionFilterSelect.value = targetVerdict;
+      }
+      renderSubmissionsModal(true);
+    });
+  });
 
   // Trigger live sync in background
   syncCodeforcesLive();

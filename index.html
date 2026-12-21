@@ -36,8 +36,8 @@
   <!-- Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-  <!-- Stylesheet (Cache Buster v50.0 - Rating chart Y-axis labels) -->
-  <link rel="stylesheet" href="css/style.css?v=50.0" />
+  <!-- Stylesheet (Cache Buster v51.0 - Interactive Codeforces submissions modal) -->
+  <link rel="stylesheet" href="css/style.css?v=51.0" />
 </head>
 <body>
 
@@ -425,14 +425,14 @@
                 <span class="cf-metric-number" id="cf-stat-contests">31</span>
                 <span class="cf-metric-label">Contests Participated</span>
               </button>
-              <div class="cf-metric-item">
+              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-submissions-trigger" aria-haspopup="dialog" aria-controls="cf-submissions-modal" title="Click to view all Codeforces submissions">
                 <span class="cf-metric-number" id="cf-stat-submissions">938</span>
                 <span class="cf-metric-label">Total Submissions</span>
-              </div>
-              <div class="cf-metric-item">
+              </button>
+              <button type="button" class="cf-metric-item cf-metric-clickable" id="cf-active-days-trigger" aria-haspopup="dialog" aria-controls="cf-submissions-modal" title="Click to view all submissions and active coding days">
                 <span class="cf-metric-number" id="cf-stat-streak">241 Days</span>
                 <span class="cf-metric-label">Active Coding Days</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -950,6 +950,71 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=50.0"></script>
+  <!-- Codeforces All Submissions Modal -->
+  <div class="cf-modal-backdrop" id="cf-submissions-modal" role="dialog" aria-modal="true" aria-labelledby="cf-submissions-modal-title" hidden>
+    <div class="cf-modal-card cf-modal-card-wide">
+      <div class="cf-modal-header">
+        <div>
+          <h3 id="cf-submissions-modal-title">Codeforces Submissions</h3>
+          <p class="cf-modal-subtitle" id="cf-submissions-subtitle">All submissions with verdict filtering and sorting · Click any row to view on Codeforces</p>
+        </div>
+        <button type="button" class="cf-modal-close" id="cf-submissions-close" aria-label="Close submissions list">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="cf-sub-summary-row" role="group" aria-label="Submission verdict summary">
+        <button type="button" class="cf-sub-pill is-active" data-verdict="all" aria-pressed="true">
+          <span class="cf-sub-pill-val" id="cf-sub-count-all">0</span>
+          <span class="cf-sub-pill-lbl">All</span>
+        </button>
+        <button type="button" class="cf-sub-pill pill-ok" data-verdict="ok" aria-pressed="false">
+          <span class="cf-sub-pill-val" id="cf-sub-count-ok">0</span>
+          <span class="cf-sub-pill-lbl">Solved</span>
+        </button>
+        <button type="button" class="cf-sub-pill pill-wrong" data-verdict="wrong" aria-pressed="false">
+          <span class="cf-sub-pill-val" id="cf-sub-count-wrong">0</span>
+          <span class="cf-sub-pill-lbl">Wrong</span>
+        </button>
+        <div class="cf-sub-pill pill-days" aria-label="Active coding days">
+          <span class="cf-sub-pill-val" id="cf-sub-count-days">0</span>
+          <span class="cf-sub-pill-lbl">Active Days</span>
+        </div>
+      </div>
+
+      <div class="cf-modal-controls">
+        <div class="cf-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="cf-submission-search" placeholder="Search problem name, ID (e.g. 1950A), language, or verdict..." autocomplete="off" aria-label="Search submissions" />
+        </div>
+        <select id="cf-submission-filter" aria-label="Filter submissions by verdict">
+          <option value="all">All Verdicts</option>
+          <option value="ok">Solved (AC)</option>
+          <option value="wrong">Wrong / Failed</option>
+          <option value="wa">Wrong Answer (WA)</option>
+          <option value="tle">Time Limit (TLE)</option>
+          <option value="mle">Memory Limit (MLE)</option>
+          <option value="re">Runtime Error (RE)</option>
+          <option value="ce">Compile Error (CE)</option>
+          <option value="other">Other Verdicts</option>
+        </select>
+        <select id="cf-submission-sort" aria-label="Sort submissions">
+          <option value="recent">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="solved-first">Solved First</option>
+          <option value="wrong-first">Wrong First</option>
+          <option value="rating-desc">Highest Rating</option>
+        </select>
+      </div>
+
+      <div class="cf-modal-meta-bar">
+        <span id="cf-submission-match-count">Loading submissions...</span>
+      </div>
+
+      <div class="cf-problems-list" id="cf-submissions-list"></div>
+    </div>
+  </div>
+
+  <script src="js/main.js?v=51.0"></script>
 </body>
 </html>
