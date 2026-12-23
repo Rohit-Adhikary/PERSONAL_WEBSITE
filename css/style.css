@@ -194,9 +194,7 @@ strong {
   left: 0;
   width: 100%;
   height: var(--nav-height);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid #e2e8f0;
   z-index: 99;
 }
@@ -4281,9 +4279,7 @@ button.cf-sub-pill.pill-wrong.is-active {
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
-  filter: blur(52px);
-  opacity: 0.55;
-  will-change: transform;
+  opacity: 0.72;
 }
 
 .tab-hero-section::before {
@@ -4771,14 +4767,9 @@ body.animations-ready .skill-group.is-visible .skill-list li {
   box-shadow: inset 0 0 0 1.5px rgba(56, 189, 248, 0.7);
 }
 
-/* LeetCode total circle gentle float & glow */
+/* LeetCode total circle crisp static glow (GPU-friendly) */
 .lc-circle-stat {
-  animation: subtleGlowPulse 3.6s ease-in-out infinite;
-}
-
-@keyframes subtleGlowPulse {
-  0%, 100% { box-shadow: 0 4px 15px rgba(245, 158, 11, 0.16); }
-  50% { box-shadow: 0 8px 26px rgba(245, 158, 11, 0.34); }
+  box-shadow: 0 6px 22px rgba(245, 158, 11, 0.24);
 }
 
 .badge-icon,
@@ -4858,14 +4849,9 @@ body.animations-ready .skill-group.is-visible .skill-list li {
   border-color: #38bdf8;
 }
 
-/* Contact box gentle rose aura & floating icon */
+/* Contact box crisp rose aura (static shadow avoids per-frame repaint) */
 .contact-box {
-  animation: contactAura 4.5s ease-in-out infinite;
-}
-
-@keyframes contactAura {
-  0%, 100% { box-shadow: 0 4px 25px -2px rgba(225, 29, 72, 0.08); }
-  50% { box-shadow: 0 12px 38px -4px rgba(225, 29, 72, 0.18); }
+  box-shadow: 0 10px 32px -4px rgba(225, 29, 72, 0.14);
 }
 
 .contact-section .section-pill i {
@@ -5195,9 +5181,8 @@ body.intro-active {
   visibility: hidden;
   transition: opacity 0.65s ease, visibility 0.65s ease;
   background:
-    radial-gradient(ellipse 76% 70% at 50% 48%, transparent 48%, rgba(125, 211, 252, 0.24) 80%, rgba(14, 116, 144, 0.3) 100%),
+    radial-gradient(ellipse 76% 70% at 50% 48%, transparent 48%, rgba(125, 211, 252, 0.22) 80%, rgba(14, 116, 144, 0.28) 100%),
     linear-gradient(180deg, rgba(186, 230, 253, 0.22) 0%, transparent 22%, transparent 72%, rgba(224, 242, 254, 0.45) 92%, rgba(240, 249, 255, 0.68) 100%);
-  box-shadow: inset 0 0 110px rgba(14, 165, 233, 0.24), inset 0 0 42px rgba(255, 255, 255, 0.72);
 }
 
 /* Unique per-tab transition flash overlay (triggered on every page button click) */
@@ -5339,26 +5324,20 @@ body.intro-active {
 .winter-storm-overlay::after {
   content: '';
   position: absolute;
-  inset: -20%;
+  inset: 0;
   pointer-events: none;
 }
 
 .winter-storm-overlay::before {
-  background: repeating-linear-gradient(
-    -18deg,
-    transparent 0px,
-    transparent 90px,
-    rgba(255, 255, 255, 0.24) 115px,
-    rgba(125, 211, 252, 0.14) 138px,
-    transparent 175px
-  );
-  animation: winterMistSweep 7.5s linear infinite;
+  background:
+    linear-gradient(162deg, rgba(255, 255, 255, 0.22) 0%, transparent 34%, transparent 66%, rgba(186, 230, 253, 0.22) 100%);
+  opacity: 0.7;
 }
 
 .winter-storm-overlay::after {
   background: radial-gradient(circle at 20% 80%, rgba(186, 230, 253, 0.26) 0%, transparent 45%),
               radial-gradient(circle at 82% 18%, rgba(14, 165, 233, 0.18) 0%, transparent 42%);
-  animation: winterSquallPulse 6.2s ease-in-out infinite;
+  animation: winterSquallPulse 7.5s ease-in-out infinite;
 }
 
 body[data-season="winter"] .winter-storm-overlay {
@@ -5386,16 +5365,15 @@ body[data-season="winter"] .winter-scenery {
 /* Faint northern aurora shimmer along upper horizon corners */
 .winter-aurora {
   position: absolute;
-  top: 40px;
-  left: -10%;
-  right: -10%;
-  height: 240px;
+  top: 32px;
+  left: -6%;
+  right: -6%;
+  height: 260px;
   background:
-    radial-gradient(ellipse 38% 60% at 14% 25%, rgba(56, 189, 248, 0.16) 0%, transparent 72%),
-    radial-gradient(ellipse 36% 58% at 86% 22%, rgba(99, 102, 241, 0.13) 0%, transparent 70%),
-    radial-gradient(ellipse 32% 50% at 28% 18%, rgba(45, 212, 191, 0.12) 0%, transparent 74%);
-  filter: blur(22px);
-  animation: auroraDrift 12s ease-in-out infinite alternate;
+    radial-gradient(ellipse 40% 68% at 14% 25%, rgba(56, 189, 248, 0.18) 0%, transparent 74%),
+    radial-gradient(ellipse 38% 66% at 86% 22%, rgba(99, 102, 241, 0.15) 0%, transparent 74%),
+    radial-gradient(ellipse 34% 56% at 28% 18%, rgba(45, 212, 191, 0.13) 0%, transparent 76%);
+  animation: auroraDrift 14s ease-in-out infinite alternate;
 }
 
 @keyframes auroraDrift {
@@ -5409,8 +5387,7 @@ body[data-season="winter"] .winter-scenery {
   top: calc(var(--nav-height) - 2px);
   width: clamp(150px, 21vw, 290px);
   height: auto;
-  filter: drop-shadow(0 4px 10px rgba(14, 165, 233, 0.22));
-  animation: icicleGlint 5.5s ease-in-out infinite;
+  opacity: 0.88;
 }
 
 .winter-icicles-left  { left: 0; }
@@ -5533,14 +5510,13 @@ body[data-season="winter"] .skill-group {
   padding: 0.36rem 0.78rem;
   border-radius: 9999px;
   border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.92);
   color: #0369a1;
   font-family: inherit;
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09);
-  backdrop-filter: blur(10px);
   cursor: pointer;
   opacity: 0.86;
   transition: transform 0.24s var(--ease-spring), opacity 0.2s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
@@ -5650,37 +5626,28 @@ body[data-season="autumn"] .hero-grid-overlay::after {
   75%, 100% { transform: translate3d(420%, 0, 0) rotate(22deg); opacity: 0; }
 }
 
-/* Rotating luminous conic-gradient halo orbit around hero portrait */
+/* Rotating luminous conic-gradient halo orbit around hero portrait (GPU transform-only, zero blur repaint) */
 .hero-photo-orbit {
   position: relative;
   flex-shrink: 0;
   align-self: center;
   padding: 5px;
   border-radius: 26px;
-  will-change: transform;
-}
-
-.hero-photo-orbit::before,
-.hero-photo-orbit::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 28px;
-  background: conic-gradient(from 0deg, #38bdf8, #6366f1, #a855f7, #14b8a6, #38bdf8);
-  z-index: 0;
-  animation: orbitSpin 7.5s linear infinite;
+  overflow: hidden;
+  box-shadow: 0 12px 34px -6px rgba(56, 189, 248, 0.34), 0 0 22px rgba(99, 102, 241, 0.18);
 }
 
 .hero-photo-orbit::before {
-  opacity: 0.72;
-}
-
-.hero-photo-orbit::after {
-  inset: -8px;
-  border-radius: 32px;
-  filter: blur(18px);
-  opacity: 0.34;
-  animation: orbitSpinBlur 9.5s linear infinite reverse;
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: conic-gradient(from 0deg, #38bdf8, #6366f1, #a855f7, #14b8a6, #38bdf8);
+  z-index: 0;
+  opacity: 0.82;
+  animation: orbitRotate 9s linear infinite;
 }
 
 .hero-photo-orbit .hero-photo-wrap {
@@ -5699,31 +5666,26 @@ body[data-season="autumn"] .hero-grid-overlay::after {
 }
 
 .hero-orbit-dot.dot-a {
-  top: -5px;
+  top: 6px;
   right: 18px;
   background: #38bdf8;
-  box-shadow: 0 0 12px 3px rgba(56, 189, 248, 0.75);
+  box-shadow: 0 0 10px 2px rgba(56, 189, 248, 0.72);
   animation: sparkleDriftA 3.8s ease-in-out infinite;
 }
 
 .hero-orbit-dot.dot-b {
-  bottom: 12px;
-  left: -6px;
+  bottom: 14px;
+  left: 6px;
   width: 7px;
   height: 7px;
   background: #8b5cf6;
-  box-shadow: 0 0 11px 3px rgba(139, 92, 246, 0.7);
+  box-shadow: 0 0 9px 2px rgba(139, 92, 246, 0.68);
   animation: sparkleDriftB 4.4s ease-in-out infinite;
 }
 
-@keyframes orbitSpin {
-  0% { filter: hue-rotate(0deg); }
-  100% { filter: hue-rotate(360deg); }
-}
-
-@keyframes orbitSpinBlur {
-  0% { filter: blur(18px) hue-rotate(0deg); }
-  100% { filter: blur(18px) hue-rotate(360deg); }
+@keyframes orbitRotate {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 @keyframes sparkleDriftA {

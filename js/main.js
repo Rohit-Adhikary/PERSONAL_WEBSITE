@@ -575,7 +575,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function triggerPanelAnimations(panel, replay = false) {
     if (!panel) return;
-    const items = panel.querySelectorAll(REVEAL_SELECTOR);
+    const items = Array.from(panel.querySelectorAll(REVEAL_SELECTOR));
+    const heatCols = !prefersReducedMotion && panel.id === 'tab-codeforces'
+      ? Array.from(panel.querySelectorAll('.heat-col'))
+      : [];
+    const bars = !prefersReducedMotion
+      ? Array.from(panel.querySelectorAll('.lang-bar-fill, .bar-fill, .diff-progress-fill'))
+      : [];
+
+    // Phase 1: Batch ALL DOM writes (remove classes + set stagger vars) before a single reflow read
     items.forEach((el, idx) => {
       if (el.classList) el.classList.add('reveal-item');
       if (el.style && typeof el.style.setProperty === 'function') {
@@ -583,39 +591,39 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (prefersReducedMotion) {
         if (el.classList) el.classList.add('is-visible');
-        return;
-      }
-      if (replay && el.classList) {
+      } else if (replay && el.classList) {
         el.classList.remove('is-visible');
-        if (typeof el.offsetWidth === 'number') void el.offsetWidth;
       }
-      if (revealObserver && !replay) {
-        revealObserver.observe(el);
-      } else if (el.classList) {
-        el.classList.add('is-visible');
+    });
+    heatCols.forEach((col, idx) => {
+      col.classList.remove('wave-in');
+      if (col.style && typeof col.style.setProperty === 'function') {
+        col.style.setProperty('--col-idx', String(idx));
+      }
+    });
+    bars.forEach((bar, idx) => {
+      bar.classList.remove('bar-animate-in');
+      if (bar.style && typeof bar.style.setProperty === 'function') {
+        bar.style.setProperty('--bar-idx', String(idx));
       }
     });
 
-    // Replay heatmap wave cascade & bar fill animations when visiting CP/LeetCode tabs
+    // Phase 2: Trigger AT MOST ONE synchronous layout flush (instead of ~98!)
+    if (!prefersReducedMotion && ((replay && items.length > 0) || heatCols.length > 0 || bars.length > 0)) {
+      if (typeof panel.offsetWidth === 'number') void panel.offsetWidth;
+    }
+
+    // Phase 3: Re-apply animation classes cleanly
     if (!prefersReducedMotion) {
-      if (panel.id === 'tab-codeforces') {
-        panel.querySelectorAll('.heat-col').forEach((col, idx) => {
-          col.classList.remove('wave-in');
-          if (col.style && typeof col.style.setProperty === 'function') {
-            col.style.setProperty('--col-idx', String(idx));
-          }
-          if (typeof col.offsetWidth === 'number') void col.offsetWidth;
-          col.classList.add('wave-in');
-        });
-      }
-      panel.querySelectorAll('.lang-bar-fill, .bar-fill, .diff-progress-fill').forEach((bar, idx) => {
-        bar.classList.remove('bar-animate-in');
-        if (bar.style && typeof bar.style.setProperty === 'function') {
-          bar.style.setProperty('--bar-idx', String(idx));
+      items.forEach(el => {
+        if (revealObserver && !replay) {
+          revealObserver.observe(el);
+        } else if (el.classList) {
+          el.classList.add('is-visible');
         }
-        if (typeof bar.offsetWidth === 'number') void bar.offsetWidth;
-        bar.classList.add('bar-animate-in');
       });
+      heatCols.forEach(col => col.classList.add('wave-in'));
+      bars.forEach(bar => bar.classList.add('bar-animate-in'));
     }
 
     animatePanelMetrics(panel);
@@ -901,9 +909,102 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getTargetParticleCount(season) {
       if (season === 'winter') {
-        return width < 640 ? 76 : 145;
+        return width < 640 ? 48 : 92;
       }
-      return width < 640 ? 28 : 52;
+      return width < 640 ? 22 : 38;
+    }
+
+    // Offscreen sprite cache: renders each snowflake crystal & radial bokeh puff ONCE (zero per-frame gradient alloc!)
+    const snowSpriteCache = new Map();
+    const canBlitSprite = typeof ctx.drawImage === 'function';
+
+    function getSnowSprite(crystalType, colorRgb, isCrystal) {
+      const key = isCrystal ? `c_${crystalType}_${colorRgb}` : `b_${colorRgb}`;
+      if (snowSpriteCache.has(key)) return snowSpriteCache.get(key);
+      if (typeof document.createElement !== 'function') return null;
+
+      const sCanvas = document.createElement('canvas');
+      if (!sCanvas || typeof sCanvas.getContext !== 'function') return null;
+      const dim = 48;
+      sCanvas.width = dim;
+      sCanvas.height = dim;
+      const sctx = sCanvas.getContext('2d');
+      if (!sctx) return null;
+
+      const half = dim / 2;
+      const r = half * 0.84;
+      sctx.translate(half, half);
+
+      if (isCrystal) {
+        sctx.strokeStyle = `rgba(${colorRgb}, 0.96)`;
+        sctx.lineWidth = 2.1;
+        sctx.lineCap = 'round';
+        sctx.beginPath();
+        if (crystalType === 0) {
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            sctx.moveTo(0, 0);
+            sctx.lineTo(cos * r, sin * r);
+            [0.42, 0.7].forEach((frac, idx) => {
+              const bLen = r * (idx === 0 ? 0.34 : 0.26);
+              const sx = cos * (r * frac);
+              const sy = sin * (r * frac);
+              sctx.moveTo(sx, sy);
+              sctx.lineTo(sx + Math.cos(ang + 0.68) * bLen, sy + Math.sin(ang + 0.68) * bLen);
+              sctx.moveTo(sx, sy);
+              sctx.lineTo(sx + Math.cos(ang - 0.68) * bLen, sy + Math.sin(ang - 0.68) * bLen);
+            });
+          }
+        } else if (crystalType === 1) {
+          const hexR = r * 0.44;
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const nextAng = ((b + 1) * Math.PI) / 3;
+            sctx.moveTo(Math.cos(ang) * hexR, Math.sin(ang) * hexR);
+            sctx.lineTo(Math.cos(nextAng) * hexR, Math.sin(nextAng) * hexR);
+            sctx.moveTo(0, 0);
+            sctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          }
+        } else {
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            sctx.moveTo(0, 0);
+            sctx.lineTo(cos * r, sin * r);
+            const sx = cos * (r * 0.62);
+            const sy = sin * (r * 0.62);
+            const fLen = r * 0.34;
+            sctx.moveTo(sx, sy);
+            sctx.lineTo(sx + Math.cos(ang + 0.5) * fLen, sy + Math.sin(ang + 0.5) * fLen);
+            sctx.moveTo(sx, sy);
+            sctx.lineTo(sx + Math.cos(ang - 0.5) * fLen, sy + Math.sin(ang - 0.5) * fLen);
+          }
+        }
+        sctx.stroke();
+        sctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        sctx.beginPath();
+        sctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        sctx.fill();
+      } else {
+        if (typeof sctx.createRadialGradient === 'function') {
+          const grad = sctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+          grad.addColorStop(0.45, `rgba(${colorRgb}, 0.55)`);
+          grad.addColorStop(1, `rgba(${colorRgb}, 0)`);
+          sctx.fillStyle = grad;
+        } else {
+          sctx.fillStyle = `rgba(${colorRgb}, 0.52)`;
+        }
+        sctx.beginPath();
+        sctx.arc(0, 0, r, 0, Math.PI * 2);
+        sctx.fill();
+      }
+
+      snowSpriteCache.set(key, sCanvas);
+      return sCanvas;
     }
 
     function createWindStreak(randomX) {
@@ -991,12 +1092,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function populateParticles(season) {
       const targetCount = getTargetParticleCount(season);
       particles = Array.from({ length: targetCount }, () => createParticle(season, true));
-      const streakCount = season === 'winter' ? (width < 640 ? 5 : 10) : 0;
+      const streakCount = season === 'winter' ? (width < 640 ? 3 : 6) : 0;
       windStreaks = Array.from({ length: streakCount }, () => createWindStreak(true));
     }
 
     function resize() {
-      const dpr = Math.min(2, Number(window.devicePixelRatio || 1));
+      const dpr = Math.min(1.25, Number(window.devicePixelRatio || 1));
       width = Number(window.innerWidth || 1280);
       height = Number(window.innerHeight || 720);
       canvas.width = Math.max(1, Math.floor(width * dpr));
@@ -1056,8 +1157,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const twinkle = 0.8 + 0.2 * Math.sin(p.flipPhase * 1.8);
         const alpha = Math.min(1, p.alpha * twinkle);
         const r = p.size;
+        const sprite = canBlitSprite ? getSnowSprite(p.crystalType, p.colorRgb, true) : null;
+        if (sprite) {
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sprite, -r * 1.15, -r * 1.15, r * 2.3, r * 2.3);
+          ctx.globalAlpha = 1;
+          return;
+        }
 
-        // Subtle wind trail behind rushing crystals
+        // Fallback vector crystal path (used only when offscreen canvas drawImage isn't available)
         ctx.save();
         ctx.rotate(-p.rot);
         ctx.strokeStyle = `rgba(${p.colorRgb}, ${(alpha * 0.24).toFixed(2)})`;
@@ -1129,8 +1237,15 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.arc(0, 0, 1.3 + p.depth * 0.75, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Soft radial-gradient fluffy bokeh snow puff (natural photographic depth-of-field)
+        // Soft radial-gradient fluffy bokeh snow puff (cached sprite for 0 per-frame gradient allocations!)
         const rad = p.size * 1.45;
+        const sprite = canBlitSprite ? getSnowSprite(0, p.colorRgb, false) : null;
+        if (sprite) {
+          ctx.globalAlpha = p.alpha;
+          ctx.drawImage(sprite, -rad, -rad, rad * 2, rad * 2);
+          ctx.globalAlpha = 1;
+          return;
+        }
         if (typeof ctx.createRadialGradient === 'function') {
           const grad = ctx.createRadialGradient(0, 0, p.size * 0.12, 0, 0, rad);
           grad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.98, p.alpha + 0.18).toFixed(2)})`);
