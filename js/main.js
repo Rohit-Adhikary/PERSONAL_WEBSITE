@@ -1246,6 +1246,27 @@ document.addEventListener('DOMContentLoaded', () => {
       const cy = height * 0.48;
       const addItem = (item) => { fxItems.push(item); };
 
+      function spawnSyntaxFlare(glyphs, colors, count, originYFactor = 0.55) {
+        const originY = height * originYFactor;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+          const spd = 1.6 + Math.random() * 2.2;
+          addItem({
+            kind: 'glyph',
+            text: glyphs[i % glyphs.length],
+            x: cx + (Math.random() - 0.5) * Math.min(280, width * 0.36),
+            y: originY + (Math.random() - 0.5) * 110,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 0.35,
+            size: 10 + Math.random() * 3,
+            color: colors[i % colors.length],
+            maxAlpha: 0.42,
+            life: 0,
+            maxLife: 46 + Math.random() * 16
+          });
+        }
+      }
+
       // Give live weather particles a dramatic swirl gust on every page transition!
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -1268,35 +1289,53 @@ document.addEventListener('DOMContentLoaded', () => {
           addItem({ kind: 'diamond', x: Math.random() * width * 0.35, y: Math.random() * height, vx: 7 + Math.random() * 7, vy: (Math.random() - 0.5) * 3.5, size: 5 + Math.random() * 6, color: i % 2 === 0 ? '245, 158, 11' : '217, 119, 6', life: 0, maxLife: 36 + Math.random() * 18, rot: Math.random() * Math.PI });
         }
       } else if (tabId === 'tab-skills') {
-        const glyphs = ['{ }', '< >', '01', '//', '=>', '[]', '++', '&&'];
-        for (let i = 0; i < 18; i++) {
-          const ang = (i / 18) * Math.PI * 2;
-          const spd = 3 + Math.random() * 4.5;
-          addItem({ kind: 'glyph', text: glyphs[i % glyphs.length], x: cx + (Math.random() - 0.5) * 180, y: cy * 0.7 + (Math.random() - 0.5) * 80, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd + 1.2, size: 12 + Math.random() * 5, color: i % 2 === 0 ? '2, 132, 199' : '99, 102, 241', life: 0, maxLife: 42 + Math.random() * 14 });
-        }
+        spawnSyntaxFlare(
+          ['{ }', '< >', '01', '//', '=>', '[]', '++', '&&'],
+          ['2, 132, 199', '99, 102, 241'],
+          14,
+          0.42
+        );
       } else if (tabId === 'tab-codeforces') {
         const cfColors = ['250, 204, 21', '14, 165, 233', '239, 68, 68'];
         cfColors.forEach((col, idx) => {
           addItem({ kind: 'bar', x: width * (0.34 + idx * 0.16), y: height, w: Math.max(24, width * 0.06), h: height * (0.55 + idx * 0.1), color: col, life: 0, maxLife: 36 + idx * 4 });
         });
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 14; i++) {
           const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4;
-          const spd = 4.5 + Math.random() * 6;
-          addItem({ kind: 'diamond', x: cx + (Math.random() - 0.5) * 200, y: height * 0.72, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 5 + Math.random() * 4, color: cfColors[i % 3], life: 0, maxLife: 36 + Math.random() * 14, rot: 0 });
+          const spd = 4.2 + Math.random() * 5.2;
+          addItem({ kind: 'diamond', x: cx + (Math.random() - 0.5) * 200, y: height * 0.72, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 4.5 + Math.random() * 4, color: cfColors[i % 3], life: 0, maxLife: 36 + Math.random() * 14, rot: 0 });
         }
+        spawnSyntaxFlare(
+          ['O(n log n)', 'cin >>', 'dp[i]', 'dfs()', 'mod', 'll', 'vector', 'AC'],
+          ['2, 132, 199', '139, 92, 246', '234, 179, 8'],
+          12,
+          0.48
+        );
       } else if (tabId === 'tab-leetcode') {
         addItem({ kind: 'ring', x: cx, y: cy, r: 12, maxR: Math.max(width, height) * 0.42, color: '245, 158, 11', life: 0, maxLife: 40, lw: 3.5 });
         addItem({ kind: 'ring', x: cx, y: cy, r: 4, maxR: Math.max(width, height) * 0.28, color: '234, 88, 12', life: 0, maxLife: 32, lw: 2.5 });
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 14; i++) {
           const ang = Math.random() * Math.PI * 2;
-          const spd = 3 + Math.random() * 5.2;
-          addItem({ kind: 'diamond', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.5, size: 4 + Math.random() * 5, color: i % 2 === 0 ? '245, 158, 11' : '234, 88, 12', life: 0, maxLife: 36 + Math.random() * 16, rot: ang });
+          const spd = 3 + Math.random() * 4.8;
+          addItem({ kind: 'diamond', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.5, size: 4 + Math.random() * 4.5, color: i % 2 === 0 ? '245, 158, 11' : '234, 88, 12', life: 0, maxLife: 36 + Math.random() * 16, rot: ang });
         }
+        spawnSyntaxFlare(
+          ['O(n)', 'map', 'bfs()', 'return', 'tree', 'heap', 'null', '=>'],
+          ['245, 158, 11', '234, 88, 12'],
+          12,
+          0.46
+        );
       } else if (tabId === 'tab-kaggle') {
         addItem({ kind: 'wave', y: cy, amp: 46, color: '13, 148, 136', life: 0, maxLife: 44 });
-        for (let i = 0; i < 18; i++) {
-          addItem({ kind: 'orb', x: (i / 18) * width, y: cy + Math.sin(i * 0.6) * 55, vx: 3.2 + Math.random() * 3, vy: (Math.random() - 0.5) * 3.8, size: 4 + Math.random() * 4.5, color: i % 2 === 0 ? '13, 148, 136' : '6, 182, 212', life: 0, maxLife: 38 + Math.random() * 14 });
+        for (let i = 0; i < 14; i++) {
+          addItem({ kind: 'orb', x: (i / 14) * width, y: cy + Math.sin(i * 0.6) * 55, vx: 3.0 + Math.random() * 2.8, vy: (Math.random() - 0.5) * 3.2, size: 3.8 + Math.random() * 4, color: i % 2 === 0 ? '13, 148, 136' : '6, 182, 212', life: 0, maxLife: 38 + Math.random() * 14 });
         }
+        spawnSyntaxFlare(
+          ['df.fit', 'np.dot', 'MAE', 'XGB', 'ROC', 'eda()', 'y_hat', 'pd'],
+          ['13, 148, 136', '6, 182, 212'],
+          12,
+          0.46
+        );
       } else if (tabId === 'tab-projects') {
         [0.18, 0.34, 0.5].forEach((scale, idx) => {
           addItem({ kind: 'ring', x: cx, y: cy, r: 8, maxR: Math.max(width, height) * scale, color: idx % 2 === 0 ? '99, 102, 241' : '14, 165, 233', life: 0, maxLife: 36 + idx * 8, lw: 2.6 });
@@ -1357,10 +1396,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (it.kind === 'glyph' && typeof ctx.fillText === 'function') {
           it.x += it.vx;
           it.y += it.vy;
-          it.vx *= 0.96;
-          it.vy *= 0.96;
-          ctx.font = `700 ${Math.round(it.size)}px monospace`;
-          ctx.fillStyle = `rgba(${it.color}, ${(alpha * 0.9).toFixed(2)})`;
+          it.vx *= 0.95;
+          it.vy *= 0.95;
+          const glyphAlpha = alpha * (typeof it.maxAlpha === 'number' ? it.maxAlpha : 0.42);
+          ctx.font = `600 ${Math.round(it.size)}px "JetBrains Mono", monospace`;
+          ctx.fillStyle = `rgba(${it.color}, ${glyphAlpha.toFixed(2)})`;
           ctx.fillText(it.text, it.x, it.y);
         } else if (it.kind === 'bar' && typeof ctx.fillRect === 'function') {
           const rise = Math.sin(t * Math.PI);
