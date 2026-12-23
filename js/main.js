@@ -276,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let currentSeason = getSeasonFromMonth(new Date().getMonth());
+  let triggerPageTransitionFx = null;
 
   // Build scroll progress hairline inside header
   const scrollProgressEl = headerEl && typeof document.createElement === 'function'
@@ -768,6 +769,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Trigger choreographed reveal, wave, bar, and counter animations for the target tab
     hasInitializedPanelAnimations = true;
     triggerPanelAnimations(targetPanel, animate);
+    if (animate && typeof triggerPageTransitionFx === 'function') {
+      triggerPageTransitionFx(targetPanel.id);
+    }
 
     // 4. Scroll page smoothly to top (instant on initial non-animated load)
     window.scrollTo({ top: 0, behavior: animate ? 'smooth' : 'auto' });
@@ -887,28 +891,31 @@ document.addEventListener('DOMContentLoaded', () => {
     let height = 0;
     let particles = [];
     let windStreaks = [];
+    let fxItems = [];
+    let fxOverlayTimer = null;
     let pointerX = -9999;
     let pointerY = -9999;
     let rafId = null;
     let frameTime = 0;
+    const transitionOverlayEl = document.getElementById('page-transition-fx');
 
     function getTargetParticleCount(season) {
       if (season === 'winter') {
-        return width < 640 ? 72 : 135;
+        return width < 640 ? 76 : 145;
       }
       return width < 640 ? 28 : 52;
     }
 
     function createWindStreak(randomX) {
-      const len = 95 + Math.random() * 190;
+      const len = 110 + Math.random() * 210;
       return {
         x: randomX ? Math.random() * Math.max(width, 320) : -len - Math.random() * 160,
         y: Math.random() * Math.max(height, 320),
         len,
-        speed: 9 + Math.random() * 11,
-        alpha: 0.14 + Math.random() * 0.22,
-        thickness: 1.1 + Math.random() * 2.1,
-        tilt: 0.22 + Math.random() * 0.16
+        speed: 6.5 + Math.random() * 8.5,
+        alpha: 0.13 + Math.random() * 0.2,
+        thickness: 1.0 + Math.random() * 2.0,
+        tilt: 0.25 + Math.random() * 0.18
       };
     }
 
@@ -916,10 +923,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const meta = SEASON_META[season] || SEASON_META.winter;
       const colorRgb = meta.colors[Math.floor(Math.random() * meta.colors.length)];
       const depth = Math.random(); // 0 = far, 1 = near
-      const isCrystal = season === 'winter' ? Math.random() < 0.42 : Math.random() < 0.45;
-      const isStreakFlake = season === 'winter' && !isCrystal && Math.random() < 0.46;
+      const isCrystal = season === 'winter' ? Math.random() < 0.48 : Math.random() < 0.45;
+      const isStreakFlake = season === 'winter' && !isCrystal && Math.random() < 0.34;
+      const crystalType = Math.floor(Math.random() * 3);
       const size = season === 'winter'
-        ? (isCrystal ? 4.8 + depth * 8.4 : isStreakFlake ? 1.8 + depth * 2.6 : 2.5 + depth * 5.2)
+        ? (isCrystal ? 5.2 + depth * 9.8 : isStreakFlake ? 1.8 + depth * 2.4 : 3.2 + depth * 6.8)
         : season === 'spring'
           ? 6 + depth * 5.8
           : season === 'summer'
@@ -932,13 +940,13 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 0.65 + depth * 0.85
           : season === 'spring'
             ? 0.55 + depth * 0.72
-            : 1.75 + depth * 3.85; // Fierce falling blizzard speed
+            : 1.25 + depth * 2.65;
 
       const baseVx = season === 'autumn'
         ? 0.42 + (Math.random() - 0.25) * 0.55
         : season === 'spring'
           ? 0.22 + (Math.random() - 0.5) * 0.45
-          : 0.6 + depth * 1.4 + (Math.random() - 0.5) * 0.8; // Slanted driving winter wind
+          : 0.35 + depth * 0.95 + (Math.random() - 0.5) * 0.7;
 
       let spawnX = Math.random() * Math.max(width, 320);
       let spawnY = spawnRandomPos
@@ -967,6 +975,7 @@ document.addEventListener('DOMContentLoaded', () => {
         depth,
         isCrystal,
         isStreakFlake,
+        crystalType,
         colorRgb,
         alpha: season === 'winter' ? (0.42 + depth * 0.54) : (0.48 + depth * 0.44),
         swayAmp: season === 'winter' ? (0.45 + Math.random() * 1.15) : (0.35 + Math.random() * 0.7),
@@ -982,7 +991,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function populateParticles(season) {
       const targetCount = getTargetParticleCount(season);
       particles = Array.from({ length: targetCount }, () => createParticle(season, true));
-      const streakCount = season === 'winter' ? (width < 640 ? 5 : 9) : 0;
+      const streakCount = season === 'winter' ? (width < 640 ? 5 : 10) : 0;
       windStreaks = Array.from({ length: streakCount }, () => createWindStreak(true));
     }
 
@@ -1044,61 +1053,96 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (p.isCrystal) {
+        const twinkle = 0.8 + 0.2 * Math.sin(p.flipPhase * 1.8);
+        const alpha = Math.min(1, p.alpha * twinkle);
+        const r = p.size;
+
         // Subtle wind trail behind rushing crystals
         ctx.save();
         ctx.rotate(-p.rot);
-        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.28).toFixed(2)})`;
-        ctx.lineWidth = 1.0 + p.depth * 0.6;
+        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(alpha * 0.24).toFixed(2)})`;
+        ctx.lineWidth = 0.95 + p.depth * 0.55;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-velX * 1.6, -velY * 1.6);
+        ctx.moveTo(-velX * 1.5, -velY * 1.5);
         ctx.lineTo(0, 0);
         ctx.stroke();
         ctx.restore();
 
-        ctx.strokeStyle = `rgba(${p.colorRgb}, ${p.alpha.toFixed(2)})`;
-        ctx.lineWidth = 1.15 + p.depth * 0.65;
+        ctx.strokeStyle = `rgba(${p.colorRgb}, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 1.05 + p.depth * 0.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        for (let b = 0; b < 6; b++) {
-          const ang = (b * Math.PI) / 3;
-          const cos = Math.cos(ang);
-          const sin = Math.sin(ang);
-          const r = p.size;
-          ctx.moveTo(0, 0);
-          ctx.lineTo(cos * r, sin * r);
 
-          // Tiny symmetric side barbs on each branch
-          const bStart = r * 0.52;
-          const bLen = r * 0.36;
-          const sx = cos * bStart;
-          const sy = sin * bStart;
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + Math.cos(ang + 0.65) * bLen, sy + Math.sin(ang + 0.65) * bLen);
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + Math.cos(ang - 0.65) * bLen, sy + Math.sin(ang - 0.65) * bLen);
+        if (p.crystalType === 0) {
+          // Type A: Fern-like 6-branch dendrite with double symmetric barbs
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cos * r, sin * r);
+
+            [0.42, 0.7].forEach((frac, idx) => {
+              const bLen = r * (idx === 0 ? 0.34 : 0.26);
+              const sx = cos * (r * frac);
+              const sy = sin * (r * frac);
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(sx + Math.cos(ang + 0.68) * bLen, sy + Math.sin(ang + 0.68) * bLen);
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(sx + Math.cos(ang - 0.68) * bLen, sy + Math.sin(ang - 0.68) * bLen);
+            });
+          }
+        } else if (p.crystalType === 1) {
+          // Type B: Delicate hexagonal star plate with inner hexagon + outer needles
+          const hexR = r * 0.44;
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const nextAng = ((b + 1) * Math.PI) / 3;
+            ctx.moveTo(Math.cos(ang) * hexR, Math.sin(ang) * hexR);
+            ctx.lineTo(Math.cos(nextAng) * hexR, Math.sin(nextAng) * hexR);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          }
+        } else {
+          // Type C: Feathered ice-crystal asterisk with crisp tip V-facets
+          for (let b = 0; b < 6; b++) {
+            const ang = (b * Math.PI) / 3;
+            const cos = Math.cos(ang);
+            const sin = Math.sin(ang);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cos * r, sin * r);
+            const sx = cos * (r * 0.62);
+            const sy = sin * (r * 0.62);
+            const fLen = r * 0.34;
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(ang + 0.5) * fLen, sy + Math.sin(ang + 0.5) * fLen);
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(ang - 0.5) * fLen, sy + Math.sin(ang - 0.5) * fLen);
+          }
         }
         ctx.stroke();
 
-        // Crisp icy core glint
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, p.alpha + 0.2).toFixed(2)})`;
+        // Crisp luminous white crystal core glint
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha + 0.2).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(0, 0, 1.3 + p.depth * 0.7, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1.3 + p.depth * 0.75, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Soft frosted bokeh snow orb with icy sky halo
-        ctx.fillStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.44).toFixed(2)})`;
+        // Soft radial-gradient fluffy bokeh snow puff (natural photographic depth-of-field)
+        const rad = p.size * 1.45;
+        if (typeof ctx.createRadialGradient === 'function') {
+          const grad = ctx.createRadialGradient(0, 0, p.size * 0.12, 0, 0, rad);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(0.98, p.alpha + 0.18).toFixed(2)})`);
+          grad.addColorStop(0.45, `rgba(${p.colorRgb}, ${(p.alpha * 0.52).toFixed(2)})`);
+          grad.addColorStop(1, `rgba(${p.colorRgb}, 0)`);
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.52).toFixed(2)})`;
+        }
         ctx.beginPath();
-        ctx.arc(0, 0, p.size * 1.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.96, p.alpha + 0.14).toFixed(2)})`;
-        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.78).toFixed(2)})`;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.arc(0, 0, p.size * 0.82, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
       }
     }
 
@@ -1197,6 +1241,175 @@ document.addEventListener('DOMContentLoaded', () => {
       }, { passive: true });
     }
 
+    function spawnTransitionBurst(tabId) {
+      const cx = width * 0.5;
+      const cy = height * 0.48;
+      const addItem = (item) => { fxItems.push(item); };
+
+      // Give live weather particles a dramatic swirl gust on every page transition!
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const dx = p.x - cx;
+        const dy = p.y - cy;
+        const d = Math.max(24, Math.hypot(dx, dy));
+        p.gustX += (dx / d) * (1.8 + p.depth * 1.4);
+        p.gustY += (dy / d) * (0.9 + p.depth * 0.8);
+      }
+
+      if (tabId === 'tab-home') {
+        addItem({ kind: 'ring', x: cx, y: cy, r: 16, maxR: Math.max(width, height) * 0.48, color: '56, 189, 248', life: 0, maxLife: 44, lw: 3 });
+        for (let i = 0; i < 20; i++) {
+          const ang = (i / 20) * Math.PI * 2 + Math.random() * 0.2;
+          const spd = 3.5 + Math.random() * 5.2;
+          addItem({ kind: 'diamond', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 5 + Math.random() * 5, color: i % 2 === 0 ? '2, 132, 199' : '99, 102, 241', life: 0, maxLife: 38 + Math.random() * 14, rot: ang });
+        }
+      } else if (tabId === 'tab-about') {
+        for (let i = 0; i < 22; i++) {
+          addItem({ kind: 'diamond', x: Math.random() * width * 0.35, y: Math.random() * height, vx: 7 + Math.random() * 7, vy: (Math.random() - 0.5) * 3.5, size: 5 + Math.random() * 6, color: i % 2 === 0 ? '245, 158, 11' : '217, 119, 6', life: 0, maxLife: 36 + Math.random() * 18, rot: Math.random() * Math.PI });
+        }
+      } else if (tabId === 'tab-skills') {
+        const glyphs = ['{ }', '< >', '01', '//', '=>', '[]', '++', '&&'];
+        for (let i = 0; i < 18; i++) {
+          const ang = (i / 18) * Math.PI * 2;
+          const spd = 3 + Math.random() * 4.5;
+          addItem({ kind: 'glyph', text: glyphs[i % glyphs.length], x: cx + (Math.random() - 0.5) * 180, y: cy * 0.7 + (Math.random() - 0.5) * 80, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd + 1.2, size: 12 + Math.random() * 5, color: i % 2 === 0 ? '2, 132, 199' : '99, 102, 241', life: 0, maxLife: 42 + Math.random() * 14 });
+        }
+      } else if (tabId === 'tab-codeforces') {
+        const cfColors = ['250, 204, 21', '14, 165, 233', '239, 68, 68'];
+        cfColors.forEach((col, idx) => {
+          addItem({ kind: 'bar', x: width * (0.34 + idx * 0.16), y: height, w: Math.max(24, width * 0.06), h: height * (0.55 + idx * 0.1), color: col, life: 0, maxLife: 36 + idx * 4 });
+        });
+        for (let i = 0; i < 18; i++) {
+          const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4;
+          const spd = 4.5 + Math.random() * 6;
+          addItem({ kind: 'diamond', x: cx + (Math.random() - 0.5) * 200, y: height * 0.72, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 5 + Math.random() * 4, color: cfColors[i % 3], life: 0, maxLife: 36 + Math.random() * 14, rot: 0 });
+        }
+      } else if (tabId === 'tab-leetcode') {
+        addItem({ kind: 'ring', x: cx, y: cy, r: 12, maxR: Math.max(width, height) * 0.42, color: '245, 158, 11', life: 0, maxLife: 40, lw: 3.5 });
+        addItem({ kind: 'ring', x: cx, y: cy, r: 4, maxR: Math.max(width, height) * 0.28, color: '234, 88, 12', life: 0, maxLife: 32, lw: 2.5 });
+        for (let i = 0; i < 20; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 3 + Math.random() * 5.2;
+          addItem({ kind: 'diamond', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.5, size: 4 + Math.random() * 5, color: i % 2 === 0 ? '245, 158, 11' : '234, 88, 12', life: 0, maxLife: 36 + Math.random() * 16, rot: ang });
+        }
+      } else if (tabId === 'tab-kaggle') {
+        addItem({ kind: 'wave', y: cy, amp: 46, color: '13, 148, 136', life: 0, maxLife: 44 });
+        for (let i = 0; i < 18; i++) {
+          addItem({ kind: 'orb', x: (i / 18) * width, y: cy + Math.sin(i * 0.6) * 55, vx: 3.2 + Math.random() * 3, vy: (Math.random() - 0.5) * 3.8, size: 4 + Math.random() * 4.5, color: i % 2 === 0 ? '13, 148, 136' : '6, 182, 212', life: 0, maxLife: 38 + Math.random() * 14 });
+        }
+      } else if (tabId === 'tab-projects') {
+        [0.18, 0.34, 0.5].forEach((scale, idx) => {
+          addItem({ kind: 'ring', x: cx, y: cy, r: 8, maxR: Math.max(width, height) * scale, color: idx % 2 === 0 ? '99, 102, 241' : '14, 165, 233', life: 0, maxLife: 36 + idx * 8, lw: 2.6 });
+        });
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const spd = 4 + Math.random() * 4;
+          addItem({ kind: 'orb', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 4 + Math.random() * 3.5, color: '139, 92, 246', life: 0, maxLife: 38 });
+        }
+      } else if (tabId === 'tab-contact') {
+        addItem({ kind: 'ring', x: cx, y: cy, r: 16, maxR: Math.max(width, height) * 0.44, color: '225, 29, 72', life: 0, maxLife: 44, lw: 3 });
+        for (let i = 0; i < 22; i++) {
+          const ang = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.4;
+          const spd = 2.6 + Math.random() * 4.8;
+          addItem({ kind: 'diamond', x: cx + (Math.random() - 0.5) * 160, y: cy + 40, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2, size: 5 + Math.random() * 5, color: i % 2 === 0 ? '225, 29, 72' : '244, 114, 182', life: 0, maxLife: 44 + Math.random() * 16, rot: Math.random() });
+        }
+      }
+    }
+
+    function drawFxItems() {
+      for (let i = fxItems.length - 1; i >= 0; i--) {
+        const it = fxItems[i];
+        it.life++;
+        const t = it.life / it.maxLife;
+        if (t >= 1) {
+          fxItems.splice(i, 1);
+          continue;
+        }
+        const alpha = (1 - t) * (1 - t);
+        ctx.save();
+        if (it.kind === 'ring') {
+          const curR = it.r + (it.maxR - it.r) * (1 - Math.pow(1 - t, 3));
+          ctx.strokeStyle = `rgba(${it.color}, ${(alpha * 0.78).toFixed(2)})`;
+          ctx.lineWidth = Math.max(0.8, it.lw * (1 - t * 0.6));
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, curR, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (it.kind === 'diamond') {
+          it.x += it.vx;
+          it.y += it.vy;
+          it.vx *= 0.96;
+          it.vy *= 0.96;
+          ctx.translate(it.x, it.y);
+          ctx.rotate(it.rot + t * 2.2);
+          const s = it.size * (1 - t * 0.35);
+          ctx.fillStyle = `rgba(${it.color}, ${(alpha * 0.88).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -s);
+          ctx.lineTo(s * 0.38, -s * 0.38);
+          ctx.lineTo(s, 0);
+          ctx.lineTo(s * 0.38, s * 0.38);
+          ctx.lineTo(0, s);
+          ctx.lineTo(-s * 0.38, s * 0.38);
+          ctx.lineTo(-s, 0);
+          ctx.lineTo(-s * 0.38, -s * 0.38);
+          ctx.closePath();
+          ctx.fill();
+        } else if (it.kind === 'glyph' && typeof ctx.fillText === 'function') {
+          it.x += it.vx;
+          it.y += it.vy;
+          it.vx *= 0.96;
+          it.vy *= 0.96;
+          ctx.font = `700 ${Math.round(it.size)}px monospace`;
+          ctx.fillStyle = `rgba(${it.color}, ${(alpha * 0.9).toFixed(2)})`;
+          ctx.fillText(it.text, it.x, it.y);
+        } else if (it.kind === 'bar' && typeof ctx.fillRect === 'function') {
+          const rise = Math.sin(t * Math.PI);
+          const bh = it.h * rise;
+          ctx.fillStyle = `rgba(${it.color}, ${(alpha * 0.32).toFixed(2)})`;
+          ctx.fillRect(it.x, it.y - bh, it.w, bh);
+        } else if (it.kind === 'wave') {
+          ctx.strokeStyle = `rgba(${it.color}, ${(alpha * 0.72).toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 28) {
+            const wy = it.y + Math.sin(x * 0.015 + t * 8) * it.amp * (1 - t * 0.4);
+            if (x === 0) ctx.moveTo(x, wy);
+            else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+        } else if (it.kind === 'orb') {
+          it.x += it.vx;
+          it.y += it.vy;
+          it.vx *= 0.95;
+          it.vy *= 0.95;
+          ctx.fillStyle = `rgba(${it.color}, ${(alpha * 0.85).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, it.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    triggerPageTransitionFx = (tabId) => {
+      if (prefersReducedMotion) return;
+      spawnTransitionBurst(tabId);
+      if (transitionOverlayEl) {
+        if (fxOverlayTimer !== null) {
+          clearTimeout(fxOverlayTimer);
+          fxOverlayTimer = null;
+        }
+        transitionOverlayEl.classList.remove('is-playing');
+        transitionOverlayEl.setAttribute('data-fx', tabId);
+        if (typeof transitionOverlayEl.offsetWidth === 'number') void transitionOverlayEl.offsetWidth;
+        transitionOverlayEl.classList.add('is-playing');
+        fxOverlayTimer = setTimeout(() => {
+          fxOverlayTimer = null;
+          transitionOverlayEl.classList.remove('is-playing');
+        }, 780);
+      }
+    };
+
     function step() {
       rafId = null;
       if (document.hidden) return;
@@ -1204,11 +1417,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       ctx.clearRect(0, 0, width, height);
 
-      // Periodic howling blizzard gusts for Winter (oscillates ~2.4 -> ~8.2 px/frame sideways!)
+      // Smoothly swirling cinematic winter storm wind (natural gusts + gentle curl)
       const isWinter = currentSeason === 'winter';
-      const gustWave = 0.55 + 0.45 * Math.sin(frameTime * 0.014) + 0.25 * Math.sin(frameTime * 0.037 + 1.3);
-      const stormFactor = isWinter ? (0.72 + Math.max(0, gustWave) * 0.65) : 1;
-      const stormWind = isWinter ? (2.2 + Math.max(0, gustWave) * 4.9) : 0;
+      const gustWave = 0.5 + 0.38 * Math.sin(frameTime * 0.013) + 0.24 * Math.sin(frameTime * 0.031 + 1.1);
+      const stormFactor = isWinter ? (0.68 + Math.max(0, gustWave) * 0.55) : 1;
+      const stormWind = isWinter ? (1.2 + Math.max(0, gustWave) * 3.1) : 0;
 
       if (isWinter && windStreaks.length > 0) {
         for (let w = 0; w < windStreaks.length; w++) {
@@ -1287,6 +1500,10 @@ document.addEventListener('DOMContentLoaded', () => {
           drawAutumnLeaf(p);
         }
         ctx.restore();
+      }
+
+      if (fxItems.length > 0) {
+        drawFxItems();
       }
 
       rafId = requestAnimationFrame(step);

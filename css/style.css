@@ -5185,7 +5185,7 @@ body.intro-active {
    ENHANCED EYE-CATCHING VISUAL MOTION (v59.0)
    ========================================================================== */
 
-/* Frosted winter storm edge vignette & sweeping blizzard mist (Winter only) */
+/* Frosted winter storm edge vignette, sweeping mist & soft bottom snow drift (Winter only) */
 .winter-storm-overlay {
   position: fixed;
   inset: 0;
@@ -5195,9 +5195,144 @@ body.intro-active {
   visibility: hidden;
   transition: opacity 0.65s ease, visibility 0.65s ease;
   background:
-    radial-gradient(ellipse 78% 72% at 50% 50%, transparent 46%, rgba(125, 211, 252, 0.22) 78%, rgba(14, 116, 144, 0.28) 100%),
-    linear-gradient(180deg, rgba(186, 230, 253, 0.2) 0%, transparent 24%, transparent 74%, rgba(224, 242, 254, 0.38) 100%);
-  box-shadow: inset 0 0 95px rgba(14, 165, 233, 0.24), inset 0 0 36px rgba(255, 255, 255, 0.65);
+    radial-gradient(ellipse 76% 70% at 50% 48%, transparent 48%, rgba(125, 211, 252, 0.24) 80%, rgba(14, 116, 144, 0.3) 100%),
+    linear-gradient(180deg, rgba(186, 230, 253, 0.22) 0%, transparent 22%, transparent 72%, rgba(224, 242, 254, 0.45) 92%, rgba(240, 249, 255, 0.68) 100%);
+  box-shadow: inset 0 0 110px rgba(14, 165, 233, 0.24), inset 0 0 42px rgba(255, 255, 255, 0.72);
+}
+
+/* Unique per-tab transition flash overlay (triggered on every page button click) */
+.page-transition-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.page-transition-fx.is-playing {
+  opacity: 1;
+}
+
+.page-transition-fx::before,
+.page-transition-fx::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Home: Frost halo shockwave */
+.page-transition-fx[data-fx="tab-home"].is-playing::before {
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(56, 189, 248, 0.28) 0%, rgba(99, 102, 241, 0.14) 36%, transparent 70%);
+  animation: fxRadialBloom 0.72s var(--ease-out-expo) forwards;
+}
+
+/* About: Warm sunlit golden diagonal curtain sweep */
+.page-transition-fx[data-fx="tab-about"].is-playing::before {
+  top: -20%;
+  left: -45%;
+  width: 48%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.22) 50%, rgba(253, 224, 71, 0.28) 65%, transparent 100%);
+  transform: rotate(16deg);
+  animation: fxDiagonalSweep 0.74s var(--ease-out-expo) forwards;
+}
+
+/* Skills: Cyber cyan horizontal scanline sweep */
+.page-transition-fx[data-fx="tab-skills"].is-playing::before {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 16vh;
+  background: linear-gradient(180deg, transparent 0%, rgba(14, 165, 233, 0.22) 55%, rgba(99, 102, 241, 0.28) 92%, transparent 100%);
+  box-shadow: 0 2px 24px rgba(14, 165, 233, 0.35);
+  animation: fxScanlineDown 0.68s var(--ease-out-expo) forwards;
+}
+
+/* Codeforces: Diagonal speed beam flash */
+.page-transition-fx[data-fx="tab-codeforces"].is-playing::before {
+  top: -25%;
+  left: -50%;
+  width: 52%;
+  height: 150%;
+  background: linear-gradient(90deg, transparent 0%, rgba(250, 204, 21, 0.18) 25%, rgba(2, 132, 199, 0.24) 55%, rgba(239, 68, 68, 0.18) 80%, transparent 100%);
+  transform: rotate(-18deg);
+  animation: fxDiagonalSweepReverse 0.72s var(--ease-out-expo) forwards;
+}
+
+/* LeetCode: Molten amber ignition ripple */
+.page-transition-fx[data-fx="tab-leetcode"].is-playing::before {
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(245, 158, 11, 0.3) 0%, rgba(234, 88, 12, 0.16) 40%, transparent 72%);
+  animation: fxRadialBloom 0.74s var(--ease-out-expo) forwards;
+}
+
+/* Kaggle: Teal/cyan data wave wash */
+.page-transition-fx[data-fx="tab-kaggle"].is-playing::before {
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 48%;
+  background: linear-gradient(90deg, transparent 0%, rgba(13, 148, 136, 0.22) 50%, rgba(34, 211, 238, 0.24) 68%, transparent 100%);
+  animation: fxHorizontalSweep 0.74s var(--ease-out-expo) forwards;
+}
+
+/* Projects: Violet/sky IoT radar pulse */
+.page-transition-fx[data-fx="tab-projects"].is-playing::before {
+  top: 50%;
+  left: 50%;
+  width: 34vmax;
+  height: 34vmax;
+  margin-left: -17vmax;
+  margin-top: -17vmax;
+  border-radius: 50%;
+  border: 3px solid rgba(99, 102, 241, 0.42);
+  box-shadow: 0 0 42px rgba(56, 189, 248, 0.32), inset 0 0 36px rgba(139, 92, 246, 0.2);
+  animation: fxRadarExpand 0.76s var(--ease-out-expo) forwards;
+}
+
+/* Contact: Rose aurora bloom */
+.page-transition-fx[data-fx="tab-contact"].is-playing::before {
+  inset: 0;
+  background: radial-gradient(circle at 50% 52%, rgba(225, 29, 72, 0.24) 0%, rgba(244, 114, 182, 0.16) 42%, transparent 74%);
+  animation: fxRadialBloom 0.76s var(--ease-out-expo) forwards;
+}
+
+@keyframes fxRadialBloom {
+  0%   { opacity: 0; transform: scale(0.45); }
+  30%  { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes fxDiagonalSweep {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) rotate(16deg); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(320%, 0, 0) rotate(16deg); }
+}
+
+@keyframes fxDiagonalSweepReverse {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) rotate(-18deg); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(320%, 0, 0) rotate(-18deg); }
+}
+
+@keyframes fxHorizontalSweep {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(320%, 0, 0); }
+}
+
+@keyframes fxScanlineDown {
+  0%   { opacity: 0; transform: translate3d(0, -18vh, 0); }
+  20%  { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(0, 110vh, 0); }
+}
+
+@keyframes fxRadarExpand {
+  0%   { opacity: 0.95; transform: scale(0.18); }
+  100% { opacity: 0; transform: scale(3.2); }
 }
 
 .winter-storm-overlay::before,
@@ -5616,6 +5751,7 @@ body.animations-ready .tab-panel.active .social-chip {
 
   #amaterasu-intro,
   .winter-storm-overlay,
+  .page-transition-fx,
   .ambient-particles-canvas,
   .season-badge,
   .hero-grid-overlay,
