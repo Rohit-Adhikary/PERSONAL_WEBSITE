@@ -248,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     winter: {
       label: 'Winter',
       icon: 'fa-regular fa-snowflake',
-      colors: ['14, 165, 233', '56, 189, 248', '2, 132, 199', '125, 211, 252']
+      colors: ['2, 132, 199', '14, 165, 233', '56, 189, 248', '71, 85, 105', '3, 105, 161']
     },
     spring: {
       label: 'Spring',
@@ -886,18 +886,40 @@ document.addEventListener('DOMContentLoaded', () => {
     let width = 0;
     let height = 0;
     let particles = [];
+    let windStreaks = [];
     let pointerX = -9999;
     let pointerY = -9999;
     let rafId = null;
     let frameTime = 0;
 
-    function createParticle(season, spawnRandomY) {
+    function getTargetParticleCount(season) {
+      if (season === 'winter') {
+        return width < 640 ? 72 : 135;
+      }
+      return width < 640 ? 28 : 52;
+    }
+
+    function createWindStreak(randomX) {
+      const len = 95 + Math.random() * 190;
+      return {
+        x: randomX ? Math.random() * Math.max(width, 320) : -len - Math.random() * 160,
+        y: Math.random() * Math.max(height, 320),
+        len,
+        speed: 9 + Math.random() * 11,
+        alpha: 0.14 + Math.random() * 0.22,
+        thickness: 1.1 + Math.random() * 2.1,
+        tilt: 0.22 + Math.random() * 0.16
+      };
+    }
+
+    function createParticle(season, spawnRandomPos) {
       const meta = SEASON_META[season] || SEASON_META.winter;
       const colorRgb = meta.colors[Math.floor(Math.random() * meta.colors.length)];
       const depth = Math.random(); // 0 = far, 1 = near
-      const isCrystal = season === 'winter' ? Math.random() < 0.56 : Math.random() < 0.45;
+      const isCrystal = season === 'winter' ? Math.random() < 0.42 : Math.random() < 0.45;
+      const isStreakFlake = season === 'winter' && !isCrystal && Math.random() < 0.46;
       const size = season === 'winter'
-        ? (isCrystal ? 5.5 + depth * 6.5 : 2.6 + depth * 4.4)
+        ? (isCrystal ? 4.8 + depth * 8.4 : isStreakFlake ? 1.8 + depth * 2.6 : 2.5 + depth * 5.2)
         : season === 'spring'
           ? 6 + depth * 5.8
           : season === 'summer'
@@ -910,19 +932,33 @@ document.addEventListener('DOMContentLoaded', () => {
           ? 0.65 + depth * 0.85
           : season === 'spring'
             ? 0.55 + depth * 0.72
-            : 0.58 + depth * 0.9;
+            : 1.75 + depth * 3.85; // Fierce falling blizzard speed
 
       const baseVx = season === 'autumn'
         ? 0.42 + (Math.random() - 0.25) * 0.55
         : season === 'spring'
           ? 0.22 + (Math.random() - 0.5) * 0.45
-          : (Math.random() - 0.5) * 0.35;
+          : 0.6 + depth * 1.4 + (Math.random() - 0.5) * 0.8; // Slanted driving winter wind
+
+      let spawnX = Math.random() * Math.max(width, 320);
+      let spawnY = spawnRandomPos
+        ? Math.random() * Math.max(height, 320)
+        : (season === 'summer' ? height + size * 2 : -size * 2);
+
+      // In a winter storm, respawn along both top and left edges so crosswind stays dense
+      if (!spawnRandomPos && season === 'winter') {
+        if (Math.random() < 0.58) {
+          spawnX = -size * 3;
+          spawnY = Math.random() * Math.max(height, 320) * 0.88;
+        } else {
+          spawnX = Math.random() * Math.max(width, 320) * 0.9;
+          spawnY = -size * 3;
+        }
+      }
 
       return {
-        x: Math.random() * Math.max(width, 320),
-        y: spawnRandomY
-          ? Math.random() * Math.max(height, 320)
-          : (season === 'summer' ? height + size * 2 : -size * 2),
+        x: spawnX,
+        y: spawnY,
         baseVx,
         baseVy,
         gustX: 0,
@@ -930,21 +966,24 @@ document.addEventListener('DOMContentLoaded', () => {
         size,
         depth,
         isCrystal,
+        isStreakFlake,
         colorRgb,
-        alpha: 0.48 + depth * 0.44,
-        swayAmp: 0.35 + Math.random() * 0.7,
-        swaySpeed: 0.012 + Math.random() * 0.018,
+        alpha: season === 'winter' ? (0.42 + depth * 0.54) : (0.48 + depth * 0.44),
+        swayAmp: season === 'winter' ? (0.45 + Math.random() * 1.15) : (0.35 + Math.random() * 0.7),
+        swaySpeed: season === 'winter' ? (0.025 + Math.random() * 0.032) : (0.012 + Math.random() * 0.018),
         swayPhase: Math.random() * Math.PI * 2,
         rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * (season === 'winter' ? 0.018 : 0.036),
+        rotSpeed: (Math.random() - 0.5) * (season === 'winter' ? 0.055 : 0.036),
         flipPhase: Math.random() * Math.PI * 2,
         flipSpeed: 0.02 + Math.random() * 0.028
       };
     }
 
     function populateParticles(season) {
-      const targetCount = width < 640 ? 28 : 52;
+      const targetCount = getTargetParticleCount(season);
       particles = Array.from({ length: targetCount }, () => createParticle(season, true));
+      const streakCount = season === 'winter' ? (width < 640 ? 5 : 9) : 0;
+      windStreaks = Array.from({ length: streakCount }, () => createWindStreak(true));
     }
 
     function resize() {
@@ -956,16 +995,69 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof ctx.setTransform === 'function') {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-      const targetCount = width < 640 ? 28 : 52;
+      const targetCount = getTargetParticleCount(currentSeason);
       if (particles.length !== targetCount) {
         populateParticles(currentSeason);
       }
     }
 
-    function drawSnowflake(p) {
+    function drawWindStreak(s, stormFactor) {
+      const endX = s.x + s.len * stormFactor;
+      const endY = s.y + s.len * s.tilt * stormFactor;
+      ctx.save();
+      ctx.strokeStyle = `rgba(14, 165, 233, ${(s.alpha * Math.min(1.25, stormFactor)).toFixed(2)})`;
+      ctx.lineWidth = s.thickness;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(s.alpha * 1.15).toFixed(2)})`;
+      ctx.lineWidth = Math.max(0.7, s.thickness * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(s.x + s.len * 0.2, s.y + s.len * s.tilt * 0.2);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSnowflake(p, velX, velY) {
+      // Motion streak tail for rushing blizzard sleet & wind-whipped flakes
+      if (p.isStreakFlake) {
+        ctx.save();
+        ctx.rotate(-p.rot);
+        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.72).toFixed(2)})`;
+        ctx.lineWidth = p.size * 0.72;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-velX * 2.1, -velY * 2.1);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, p.alpha + 0.1).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
       if (p.isCrystal) {
+        // Subtle wind trail behind rushing crystals
+        ctx.save();
+        ctx.rotate(-p.rot);
+        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.28).toFixed(2)})`;
+        ctx.lineWidth = 1.0 + p.depth * 0.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-velX * 1.6, -velY * 1.6);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.strokeStyle = `rgba(${p.colorRgb}, ${p.alpha.toFixed(2)})`;
-        ctx.lineWidth = 1.05 + p.depth * 0.55;
+        ctx.lineWidth = 1.15 + p.depth * 0.65;
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let b = 0; b < 6; b++) {
@@ -977,8 +1069,8 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.lineTo(cos * r, sin * r);
 
           // Tiny symmetric side barbs on each branch
-          const bStart = r * 0.55;
-          const bLen = r * 0.34;
+          const bStart = r * 0.52;
+          const bLen = r * 0.36;
           const sx = cos * bStart;
           const sy = sin * bStart;
           ctx.moveTo(sx, sy);
@@ -989,20 +1081,20 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.stroke();
 
         // Crisp icy core glint
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, p.alpha + 0.15).toFixed(2)})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, p.alpha + 0.2).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(0, 0, 1.2 + p.depth * 0.6, 0, Math.PI * 2);
+        ctx.arc(0, 0, 1.3 + p.depth * 0.7, 0, Math.PI * 2);
         ctx.fill();
       } else {
         // Soft frosted bokeh snow orb with icy sky halo
-        ctx.fillStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.38).toFixed(2)})`;
+        ctx.fillStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.44).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(0, 0, p.size * 1.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.size * 1.5, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.95, p.alpha + 0.12).toFixed(2)})`;
-        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.72).toFixed(2)})`;
-        ctx.lineWidth = 0.8;
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.96, p.alpha + 0.14).toFixed(2)})`;
+        ctx.strokeStyle = `rgba(${p.colorRgb}, ${(p.alpha * 0.78).toFixed(2)})`;
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
         ctx.arc(0, 0, p.size * 0.82, 0, Math.PI * 2);
         ctx.fill();
@@ -1112,6 +1204,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
       ctx.clearRect(0, 0, width, height);
 
+      // Periodic howling blizzard gusts for Winter (oscillates ~2.4 -> ~8.2 px/frame sideways!)
+      const isWinter = currentSeason === 'winter';
+      const gustWave = 0.55 + 0.45 * Math.sin(frameTime * 0.014) + 0.25 * Math.sin(frameTime * 0.037 + 1.3);
+      const stormFactor = isWinter ? (0.72 + Math.max(0, gustWave) * 0.65) : 1;
+      const stormWind = isWinter ? (2.2 + Math.max(0, gustWave) * 4.9) : 0;
+
+      if (isWinter && windStreaks.length > 0) {
+        for (let w = 0; w < windStreaks.length; w++) {
+          const s = windStreaks[w];
+          s.x += s.speed * stormFactor;
+          s.y += s.speed * s.tilt * stormFactor;
+          if (s.x > width + s.len || s.y > height + s.len) {
+            windStreaks[w] = createWindStreak(false);
+            continue;
+          }
+          drawWindStreak(s, stormFactor);
+        }
+      }
+
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const sway = Math.sin(frameTime * p.swaySpeed + p.swayPhase) * p.swayAmp;
@@ -1121,42 +1232,53 @@ document.addEventListener('DOMContentLoaded', () => {
           const dx = p.x - pointerX;
           const dy = p.y - pointerY;
           const d = Math.hypot(dx, dy);
-          if (d > 1 && d < 135) {
-            const push = (1 - d / 135) * 0.16;
+          if (d > 1 && d < 145) {
+            const push = (1 - d / 145) * (isWinter ? 0.28 : 0.16);
             p.gustX += (dx / d) * push;
-            p.gustY += (dy / d) * push * 0.55;
+            p.gustY += (dy / d) * push * 0.6;
           }
         }
 
         // Smooth air drag decay on gust velocity
-        p.gustX *= 0.94;
-        p.gustY *= 0.94;
+        p.gustX *= 0.93;
+        p.gustY *= 0.93;
 
-        p.x += p.baseVx + sway + p.gustX;
-        p.y += p.baseVy + p.gustY;
-        p.rot += p.rotSpeed + p.gustX * 0.015;
+        const velX = p.baseVx + sway + p.gustX + (stormWind * (0.42 + p.depth * 1.15));
+        const velY = p.baseVy * (isWinter ? (0.85 + Math.max(0, gustWave) * 0.28) : 1) + p.gustY;
+
+        p.x += velX;
+        p.y += velY;
+        p.rot += p.rotSpeed + (isWinter ? velX * 0.008 : p.gustX * 0.015);
         p.flipPhase += p.flipSpeed;
 
         // Graceful wrap-around keeping full-viewport coverage
-        const pad = p.size * 2.5;
-        if (p.x < -pad) p.x = width + pad;
-        else if (p.x > width + pad) p.x = -pad;
-
-        if (currentSeason === 'summer') {
-          if (p.y < -pad) {
+        const pad = p.size * 3.5;
+        if (isWinter) {
+          if (p.x > width + pad || p.y > height + pad) {
             particles[i] = createParticle(currentSeason, false);
             continue;
           }
-        } else if (p.y > height + pad) {
-          particles[i] = createParticle(currentSeason, false);
-          continue;
+          if (p.x < -pad) p.x = width + pad;
+        } else {
+          if (p.x < -pad) p.x = width + pad;
+          else if (p.x > width + pad) p.x = -pad;
+
+          if (currentSeason === 'summer') {
+            if (p.y < -pad) {
+              particles[i] = createParticle(currentSeason, false);
+              continue;
+            }
+          } else if (p.y > height + pad) {
+            particles[i] = createParticle(currentSeason, false);
+            continue;
+          }
         }
 
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         if (currentSeason === 'winter') {
-          drawSnowflake(p);
+          drawSnowflake(p, velX, velY);
         } else if (currentSeason === 'spring') {
           drawSakuraPetal(p);
         } else if (currentSeason === 'summer') {
